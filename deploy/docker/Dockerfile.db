@@ -1,0 +1,18 @@
+# MariaDB for the Docker profile: Ubuntu 24.04's own mariadb-server (10.11), as on every native Parallax server.
+# It owns the network namespace the game joins and listens on 127.0.0.1 only; root signs in through the unix
+# socket (unix_socket auth), which the game container shares through the parallax_dbsock volume.
+FROM ubuntu:noble-20261120.1@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+# packages from the dated Ubuntu snapshot (settings.UBUNTU_SNAPSHOT), so the image is reproducible
+ARG UBUNTU_SNAPSHOT
+ENV DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+RUN printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod 755 /usr/sbin/policy-rc.d \
+ && (userdel -r ubuntu 2>/dev/null || true) && groupadd -g 999 mysql && useradd -r -u 999 -g 999 -d /nonexistent -s /usr/sbin/nologin mysql \
+ && apt-get update -qq --snapshot "${UBUNTU_SNAPSHOT}" \
+ && apt-get install -y -qq --snapshot "${UBUNTU_SNAPSHOT}" --no-install-recommends mariadb-server tzdata \
+ && rm -rf /var/lib/apt/lists/* /var/lib/mysql/* \
+ && mkdir -p /run/mysqld && chown mysql:mysql /run/mysqld
+COPY db/99-parallax.cnf /etc/mysql/mariadb.conf.d/99-parallax.cnf
+COPY db/db-entry.sh /usr/local/sbin/db-entry.sh
+RUN chmod 644 /etc/mysql/mariadb.conf.d/99-parallax.cnf && chmod 755 /usr/local/sbin/db-entry.sh
+EXPOSE 3306
+ENTRYPOINT ["/usr/local/sbin/db-entry.sh"]

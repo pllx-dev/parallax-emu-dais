@@ -1,0 +1,9 @@
+// /etc/polkit-1/rules.d/50-eqemu-game.rules: the eqemu user (the Dais) may start, stop and restart
+// eqemu-game.service, and nothing else.
+polkit.addRule(function (action, subject) {
+  if (action.id == "org.freedesktop.systemd1.manage-units" &&
+      action.lookup("unit") == "eqemu-game.service" && subject.user == "eqemu" &&
+      ["start", "stop", "restart"].indexOf(action.lookup("verb")) >= 0) {
+    return polkit.Result.YES;
+  }
+});

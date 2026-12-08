@@ -1,0 +1,19 @@
+# The Dais panel. Restart=always brings it back after an update's exit 75; the guard (run with the
+# previous binary) puts that binary back after 3 starts of a new one that never finished its checks.
+[Unit]
+Description=The Dais (Parallax EQEmu control panel)
+After=network-online.target mariadb.service
+Wants=mariadb.service
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+User=eqemu
+WorkingDirectory=/home/eqemu/server
+ExecStartPre=-/bin/sh -c 'cd /home/eqemu/server && [ -x dais.prev ] && [ -f dais-update.json ] && ./dais.prev parallax:update-guard || true'
+ExecStart=/home/eqemu/server/dais http:serve --port 3000
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

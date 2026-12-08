@@ -1,0 +1,7 @@
+# Docker profile (parallax-eqemu deploy/docker): loopback only, inside the namespace the game shares.
+[mariadbd]
+bind-address = 127.0.0.1
+socket = /run/mysqld/mysqld.sock
+innodb_buffer_pool_size = 512M
+max_connections = 200
+log_error = /dev/stderr

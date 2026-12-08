@@ -1,0 +1,98 @@
+# Parallax EQEmu, Docker profile (docs/specs/2026-12-04-docker-profile-design.md). Driven by ./parallax-docker,
+# which renders $PARALLAX_HOME/compose.env; don't run compose by hand without that env file.
+#
+# Docker-published ports bypass ufw. Every publish names its address: the Dais stays on PARALLAX_DAIS_BIND
+# (127.0.0.1 or the tailnet IP), and the game ports move to a public address only when PARALLAX_PUBLIC_GAME=on.
+# Never published: MariaDB 3306, world telnet 9000/tcp and 9001/tcp, login 5998/tcp.
+name: parallax
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    image: "parallax/db:${PARALLAX_TAG:?run ./parallax-docker, not compose directly}"
+    build:
+      context: .
+      dockerfile: Dockerfile.db
+      args:
+        UBUNTU_SNAPSHOT: "${PARALLAX_UBUNTU_SNAPSHOT:?}"
+    container_name: parallax-db
+    restart: unless-stopped
+    init: true
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: "${PARALLAX_MEM_DB:?}"
+    stop_grace_period: 60s
+    environment:
+      TZ: "${PARALLAX_TZ:?}"
+    volumes:
+      - parallax_db:/var/lib/mysql
+      - parallax_dbsock:/run/mysqld
+    # The game joins this network namespace, so its publishes live here.
+    ports:
+      - "${PARALLAX_DAIS_BIND:?}:3000:3000/tcp"
+      - "${PARALLAX_GAME_BIND:?}:5998:5998/udp"
+      - "${PARALLAX_GAME_BIND:?}:5999:5999/udp"
+      - "${PARALLAX_GAME_BIND:?}:9000:9000/udp"
+      - "${PARALLAX_GAME_BIND:?}:7778:7778/udp"
+      - "${PARALLAX_GAME_BIND:?}:7000-7400:7000-7400/udp"
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "--connect-timeout=2", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    logging: *logging
+
+  game:
+    image: "parallax/game:${PARALLAX_TAG:?}"
+    build:
+      context: .
+      dockerfile: Dockerfile.game
+      additional_contexts:
+        tob: "${PARALLAX_HOME:?}/artifacts/${PARALLAX_TOB_RELEASE:?}"
+        # Rendered by parallax-docker build: the tracked remote/ files and the checked artifacts and CPAN tarballs.
+        pkg: "${PARALLAX_HOME:?}/build-context"
+      args:
+        UBUNTU_SNAPSHOT: "${PARALLAX_UBUNTU_SNAPSHOT:?}"
+        TOB_RELEASE: "${PARALLAX_TOB_RELEASE:?}"
+        TOB_ASSET: "${PARALLAX_TOB_ASSET:?}"
+        TOB_SHA256: "${PARALLAX_TOB_SHA256:?}"
+    container_name: parallax-game
+    restart: unless-stopped
+    # Always no-new-privileges: every root-needing install step ran at image build (Dockerfile.game's builder);
+    # the container has no sudo and no sudoers file, and parallax-unitd refuses to start if one appears.
+    security_opt: ["no-new-privileges:true"]
+    network_mode: "service:db"
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: "${PARALLAX_MEM_GAME:?}"
+    stop_grace_period: 120s
+    environment:
+      TZ: "${PARALLAX_TZ:?}"
+    volumes:
+      - parallax_dbsock:/run/mysqld
+      - parallax_home:/home/eqemu
+      - parallax_opt:/opt
+      - parallax_units:/etc/systemd/system
+      - parallax_backups:/srv/parallax-backups
+    healthcheck:
+      # Healthy once the supervisor answers and the database does; once installed, the Dais must be up too.
+      test: ["CMD-SHELL", "systemctl is-active --quiet mariadb && { [ ! -e /home/eqemu/server/dais ] || systemctl is-active --quiet dais; }"]
+      interval: 15s
+      timeout: 10s
+      retries: 4
+      start_period: 120s
+    logging: *logging
+
+volumes:
+  parallax_db: {name: parallax_db}
+  parallax_dbsock: {name: parallax_dbsock}
+  parallax_home: {name: parallax_home}
+  parallax_opt: {name: parallax_opt}
+  parallax_units: {name: parallax_units}
+  parallax_backups: {name: parallax_backups}
