@@ -223,6 +223,7 @@ if [ ! -e "$SERVER_DIR/login.json" ]; then
 fi
 as_user python3 -m parallax_eqemu.server_config base --file "$CONFIG" --long-name "$SERVER_LONG_NAME" \
     --short-name "$SERVER_SHORT_NAME" --address "$SERVER_ADDRESS" --shared-login "${SHARED_LOGIN:-}"
+as_user python3 -m parallax_eqemu.server_config pop --file "$CONFIG"
 if [ -n "${SHARED_LOGIN:-}" ]; then
     # Own login ids start at 1000 so they never meet the shared login's (spec 2026-10-12).
     py -m parallax_emu.login reserved-sql --first-id 1000 --only-if-empty | mysql "$DB_NAME"
