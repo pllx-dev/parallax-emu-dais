@@ -848,7 +848,7 @@ def firstrun(host, home: str, install=None) -> tuple[int, list[str]]:
         name=answers["PARALLAX_SERVER_NAME"], short_name=answers["PARALLAX_SHORT_NAME"],
         edition=answers["PARALLAX_EDITION"], era=int(answers["PARALLAX_ERA"]), throne=None,
         ip=answers["PARALLAX_ADVERTISE_ADDRESS"], shared_login=answers["PARALLAX_SHARED_LOGIN"], features="classic", panel="dais", gm="",
-        time_zone=answers["PARALLAX_TZ"] if answers["PARALLAX_TZ"] != "UTC" else None, template=None,
+        time_zone=None, template=None,  # Compose sets TZ in both containers.
         host_setup=False, bundle=TOB_BUNDLE, dais_admin=False)
     host.run(f"touch {FIRSTRUN_MARKER}.pending")
     host.run(f"touch {FIRSTRUN_MARKER}")
@@ -919,7 +919,18 @@ def _host():
 
 
 def verify(home: str) -> int:
-    return installer.verify(_host())
+    zone = resolve_answers(load_answers(home))["PARALLAX_TZ"]
+    code = installer.verify(_host())
+    for container in (GAME_CONTAINER, DB_CONTAINER):
+        check = 'test "$TZ" = "$1" && test -f "/usr/share/zoneinfo/$1" && date "+%Z %z"'
+        done = run(["docker", "exec", container, "sh", "-c", check, "check-tz", zone],
+                   capture_output=True, text=True)
+        if done.returncode:
+            print(f"FAIL {container} does not have the configured time zone {zone}")
+            code = 1
+        else:
+            print(f"PASS {container} uses {zone} ({done.stdout.strip()})")
+    return code
 
 
 def down(home: str) -> int:
