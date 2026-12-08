@@ -1,0 +1,34 @@
+{
+ "server": {
+  "zones": {"defaultstatus": "0", "ports": {"low": "7000", "high": "7400"}},
+  "qsdatabase": {"host": "127.0.0.1", "port": "3306", "username": "eqemu", "password": "", "db": "peq"},
+  "ucs": {"port": "7778", "host": ""},
+  "world": {
+   "loginserver1": {"account": "", "password": "", "legacy": "0", "host": "127.0.0.1", "port": "5998"},
+   "tcp": {"ip": "127.0.0.1", "port": "9001"},
+   "telnet": {"ip": "127.0.0.1", "port": "9000", "enabled": "true"},
+   "key": "",
+   "shortname": "",
+   "longname": "",
+   "localaddress": "127.0.0.1"
+  },
+  "database": {"db": "peq", "host": "127.0.0.1", "port": "3306", "username": "eqemu", "password": ""},
+  "files": {"opcodes": "assets/opcodes/opcodes.conf", "mail_opcodes": "assets/opcodes/mail_opcodes.conf"},
+  "directories": {"patches": "assets/patches/", "opcodes": "assets/opcodes/"}
+ },
+ "web-admin": {
+  "launcher": {
+   "runSharedMemory": true,
+   "runLoginserver": true,
+   "runQueryServ": true,
+   "runUcs": true,
+   "isRunning": false,
+   "minZoneProcesses": 10,
+   "deleteLogFilesOlderThanDays": 7,
+   "updateOpcodesOnStart": false,
+   "staticZones": "butcher,erudnext,freporte,qeynos,freeporte,oot,iceclad,nro,oasis,nedaria,timorous,firiona,overthere"
+  },
+  "quests": {"hotReload": true}
+ },
+ "spire": {"http_port": 3000, "disable_auto_updates": true, "launcher_start": false}
+}

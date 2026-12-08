@@ -1,0 +1,6 @@
+{"about": "Door height adjustments for the ToB client.",
+ "splits": [
+  {"source": 8574, "zone": "templeveeshan", "name": "MINIPOM200", "doorid": 143,
+   "vanilla_mask": 4294967295, "mask": 4294967167,
+   "copy": {"id": 3990001, "doorid": 144, "pos_z": 123.74, "client_version_mask": 128}}
+ ]}

@@ -1,0 +1,16 @@
+[Unit]
+Description=EQEmu shared login server
+After=network-online.target mariadb.service
+Wants=network-online.target
+Requires=mariadb.service
+
+[Service]
+User=eqemu
+Group=eqemu
+WorkingDirectory=/home/eqemu/login
+ExecStart=/home/eqemu/login/loginserver
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

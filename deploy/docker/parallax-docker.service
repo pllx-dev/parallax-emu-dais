@@ -1,0 +1,23 @@
+# The host's bridge to the Docker profile (Host Agent H1, coordinator OK 2026-12-04). Installed verbatim by the
+# bootstrap. It runs the wrapper from the stable root-owned checkout /opt/parallax/profile (parallax-eqemu at the
+# pinned commit), with the state in /srv/parallax.
+# A start runs `parallax-docker up`: an exit 2 (compose's model differs from the plan; nothing started) or any
+# other failure shows as a failed start. A stop runs `parallax-docker down` (the game first; volumes kept).
+# Its state is the last lifecycle job's, not the game's health: see `parallax-docker status` for that.
+[Unit]
+Description=Parallax EQEmu Docker profile (db, game, the Dais)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=PARALLAX_HOME=/srv/parallax
+ExecStart=/opt/parallax/profile/deploy/docker/parallax-docker up
+ExecStop=/opt/parallax/profile/deploy/docker/parallax-docker down
+TimeoutStartSec=900
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

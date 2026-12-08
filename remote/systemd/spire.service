@@ -1,0 +1,13 @@
+[Unit]
+Description=Spire EQEmu admin
+After=network-online.target mariadb.service
+Wants=mariadb.service
+
+[Service]
+User=eqemu
+WorkingDirectory=/home/eqemu/server
+ExecStart=/home/eqemu/server/spire http:serve --port 3000
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
