@@ -6,13 +6,15 @@
 #   (parallax-docker firstrun) installs the server from the edition template (remote/template_install.sh).
 FROM ubuntu:noble-20261120.1@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS builder
 # packages from the dated Ubuntu snapshot (settings.UBUNTU_SNAPSHOT), so the image is reproducible
+# The minimal Ubuntu image needs a CA bundle before APT can reach the HTTPS snapshot.
+COPY --from=alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2 /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 ARG UBUNTU_SNAPSHOT
 ENV DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 RUN printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod 755 /usr/sbin/policy-rc.d \
  && (userdel -r ubuntu 2>/dev/null || true) \
  && groupadd -g 999 mysql && useradd -r -u 999 -g 999 -d /nonexistent -s /usr/sbin/nologin mysql \
  && groupadd -g 1000 eqemu && useradd -m -u 1000 -g 1000 -s /bin/bash eqemu \
- && apt-get update -qq --snapshot "${UBUNTU_SNAPSHOT}" \
+ && apt-get update -qq --error-on=any --snapshot "${UBUNTU_SNAPSHOT}" \
  && apt-get install -y -qq --snapshot "${UBUNTU_SNAPSHOT}" --no-install-recommends python3 ca-certificates
 COPY --from=pkg remote /opt/parallax-eqemu/remote
 COPY --from=pkg artifacts /opt/parallax-eqemu/artifacts
@@ -21,6 +23,8 @@ COPY game/build-system.sh /build/build-system.sh
 RUN bash /build/build-system.sh
 
 FROM ubuntu:noble-20261120.1@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+# The minimal Ubuntu image needs a CA bundle before APT can reach the HTTPS snapshot.
+COPY --from=alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2 /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 ARG UBUNTU_SNAPSHOT
 ARG TOB_RELEASE
 ARG TOB_ASSET
@@ -32,7 +36,7 @@ RUN printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod 755 /usr/sbi
  && (userdel -r ubuntu 2>/dev/null || true) \
  && groupadd -g 999 mysql && useradd -r -u 999 -g 999 -d /nonexistent -s /usr/sbin/nologin mysql \
  && groupadd -g 1000 eqemu && useradd -m -u 1000 -g 1000 -s /bin/bash eqemu \
- && apt-get update -qq --snapshot "${UBUNTU_SNAPSHOT}" \
+ && apt-get update -qq --error-on=any --snapshot "${UBUNTU_SNAPSHOT}" \
  && apt-get install -y -qq --snapshot "${UBUNTU_SNAPSHOT}" --no-install-recommends wget jq netcat-openbsd zstd \
         python3 locales curl \
         mariadb-client libmariadb-dev libmariadb-dev-compat tini cron procps iproute2 ca-certificates file gzip \
