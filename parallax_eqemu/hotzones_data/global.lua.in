@@ -1,0 +1,7 @@
+
+-- BEGIN PARALLAX HOTZONES OBSERVER
+-- The first parser init runs before any zone exists; zone boot/reload runs again.
+if eq.get_zone_id() > 0 then
+    eq.load_encounter('parallax_hotzones_probe')
+end
+-- END PARALLAX HOTZONES OBSERVER

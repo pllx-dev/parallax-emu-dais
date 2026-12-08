@@ -1,0 +1,16 @@
+# The Parallax EQEmu game in its own unit, so a panel (dais.service) restart or update leaves players
+# connected. Not enabled at boot: dais.service's watchdog refreshes the launcher clone, writes
+# .dais-launcher.env and starts this unit. Runbook: docs/parallax/runbook-dais-deploy.md "Game unit and updater".
+[Unit]
+Description=Parallax EQEmu game (launcher, world, zones)
+After=network-online.target mariadb.service
+Wants=mariadb.service
+
+[Service]
+User=eqemu
+WorkingDirectory=/home/eqemu/server
+EnvironmentFile=/home/eqemu/server/.dais-launcher.env
+ExecStart=/bin/sh -c 'exec "$DAIS_LAUNCHER" eqemu-server:launcher start'
+KillMode=control-group
+Restart=on-failure
+TimeoutStopSec=90

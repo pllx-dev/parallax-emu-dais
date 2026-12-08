@@ -1,0 +1,8 @@
+remote/vendor/tool_game_objects.sql
+
+The #door object picker catalog is EQEmu community data from
+EQEmu/database-tool-sqls. The upstream SQL body is distributed unchanged.
+The Parallax installer license does not relicense this data.
+
+Source: https://github.com/EQEmu/database-tool-sqls/blob/85e0d78f29ec788c1e395f7eaefe285e0b122ca2/tool_game_objects.sql
+Git blob: db7c4e02d209782c8b151cec89fd49e2f5f6992e

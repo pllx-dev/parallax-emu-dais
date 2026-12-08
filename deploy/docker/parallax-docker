@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# The Docker profile's one command: see parallax_docker.py (or `parallax-docker --help`).
+set -euo pipefail
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+case "${1:-}" in
+    build|up|firstrun)
+        home_dir="${PARALLAX_HOME:-/srv/parallax}"
+        mkdir -p -- "$home_dir"
+        log=$(mktemp -- "$home_dir/install-$1-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.log")
+        printf 'Installer log: %s\n' "$log" >&2
+        python3 -u -I "$here/parallax_docker.py" "$@" 2>&1 | tee -- "$log"
+        ;;
+    *) exec python3 -I "$here/parallax_docker.py" "$@" ;;
+esac

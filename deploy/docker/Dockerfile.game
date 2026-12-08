@@ -1,0 +1,59 @@
+# The game container for the Docker profile (PLAN v2, coordinator approved 2026-12-04): two stages, no database and
+# no stock EQEmu installer in either.
+# builder: remote/host_setup.sh (packages, the server user, EQEmu Perl from the pinned CPAN tarballs offline).
+# final: only the results (/home/eqemu, /opt/eqemu-perl), the runtime packages, the pinned ToB build, and no sudo: no
+#   sudo package, no sudoers file (checked here and again by parallax-unitd at every start). The first run
+#   (parallax-docker firstrun) installs the server from the edition template (remote/template_install.sh).
+FROM ubuntu:noble-20261120.1@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS builder
+# packages from the dated Ubuntu snapshot (settings.UBUNTU_SNAPSHOT), so the image is reproducible
+ARG UBUNTU_SNAPSHOT
+ENV DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+RUN printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod 755 /usr/sbin/policy-rc.d \
+ && (userdel -r ubuntu 2>/dev/null || true) \
+ && groupadd -g 999 mysql && useradd -r -u 999 -g 999 -d /nonexistent -s /usr/sbin/nologin mysql \
+ && groupadd -g 1000 eqemu && useradd -m -u 1000 -g 1000 -s /bin/bash eqemu \
+ && apt-get update -qq --snapshot "${UBUNTU_SNAPSHOT}" \
+ && apt-get install -y -qq --snapshot "${UBUNTU_SNAPSHOT}" --no-install-recommends python3 ca-certificates
+COPY --from=pkg remote /opt/parallax-eqemu/remote
+COPY --from=pkg artifacts /opt/parallax-eqemu/artifacts
+COPY --from=pkg cpan /build/cpan
+COPY game/build-system.sh /build/build-system.sh
+RUN bash /build/build-system.sh
+
+FROM ubuntu:noble-20261120.1@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+ARG UBUNTU_SNAPSHOT
+ARG TOB_RELEASE
+ARG TOB_ASSET
+ARG TOB_SHA256
+ENV DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+# The runtime half of the packages base_install.sh and the official installer install: no sudo, no ssh server, no
+# compilers (they were needed only for the CPAN build, in the builder).
+RUN printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod 755 /usr/sbin/policy-rc.d \
+ && (userdel -r ubuntu 2>/dev/null || true) \
+ && groupadd -g 999 mysql && useradd -r -u 999 -g 999 -d /nonexistent -s /usr/sbin/nologin mysql \
+ && groupadd -g 1000 eqemu && useradd -m -u 1000 -g 1000 -s /bin/bash eqemu \
+ && apt-get update -qq --snapshot "${UBUNTU_SNAPSHOT}" \
+ && apt-get install -y -qq --snapshot "${UBUNTU_SNAPSHOT}" --no-install-recommends wget jq netcat-openbsd zstd \
+        python3 locales curl \
+        mariadb-client libmariadb-dev libmariadb-dev-compat tini cron procps iproute2 ca-certificates file gzip \
+        tzdata util-linux unzip zip telnet net-tools inotify-tools iputils-ping debconf-utils minizip lua5.1 \
+        liblua5.1-0-dev libluabind-dev libperl-dev libsodium-dev libssl-dev libio-stringy-perl libjson-perl \
+ && rm -rf /var/lib/apt/lists/* \
+ && locale-gen en_US.UTF-8 >/dev/null \
+ && dpkg-divert --local --rename --add /usr/bin/systemctl
+COPY --from=builder --chown=1000:1000 /home/eqemu /home/eqemu
+COPY --from=builder --chown=1000:1000 /opt/eqemu-perl /opt/eqemu-perl
+COPY unitd/parallax_unitd.py /usr/local/lib/parallax/parallax_unitd.py
+RUN chmod 755 /usr/local/lib/parallax/parallax_unitd.py \
+ && ln -s /usr/local/lib/parallax/parallax_unitd.py /usr/bin/systemctl \
+ && ln -s /usr/local/lib/parallax/parallax_unitd.py /usr/local/sbin/systemctl \
+ && printf '[client]\nsocket=/run/mysqld/mysqld.sock\n' > /etc/mysql/conf.d/parallax-socket.cnf \
+ && test ! -e /etc/sudoers \
+ && { [ ! -d /etc/sudoers.d ] || [ -z "$(ls -A /etc/sudoers.d)" ]; } \
+ && python3 /usr/local/lib/parallax/parallax_unitd.py check-policy
+# The published ToB build (parallax_eqemu/settings.py TOB_RELEASE), checked here and again by the ToB move.
+COPY --from=tob ${TOB_ASSET} /opt/parallax-tob/${TOB_ASSET}
+RUN echo "${TOB_SHA256}  /opt/parallax-tob/${TOB_ASSET}" | sha256sum -c - \
+ && echo "${TOB_RELEASE} ${TOB_SHA256}" > /opt/parallax-tob/RELEASE
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/lib/parallax/parallax_unitd.py", "serve"]

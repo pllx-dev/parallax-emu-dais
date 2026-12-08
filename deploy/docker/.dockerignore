@@ -1,0 +1,13 @@
+secrets
+secrets/
+*.env
+answers.env
+compose.env
+artifacts
+artifacts/
+__pycache__
+*.pyc
+README.md
+smoke.sh
+parallax-docker
+parallax_docker.py
