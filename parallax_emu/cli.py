@@ -23,7 +23,7 @@ def main(argv=None):
     era.add_argument("era", nargs="?", type=int, choices=range(7))
     era.add_argument("--force", action="store_true")
     toggle = commands.add_parser("switch", parents=[target])
-    toggle.add_argument("name", help="era content category or throne, parcels, boats, banners, hott")
+    toggle.add_argument("name", help="era content category or throne, parcels, boats, banners, hott, extras.gd_pom_castle")
     toggle.add_argument("state", choices=("on", "off"))
     toggle.add_argument("--force", action="store_true")
     zone = commands.add_parser("time-zone", parents=[target])
@@ -51,7 +51,9 @@ def main(argv=None):
             return install.run_era(host, args.era, args.force)
         if record["era"] is None:
             raise ValueError("set the era before changing switches")
-        if args.name in ("throne", "parcels", "boats", "banners", "hott"):
+        if args.name in ("extras.gd_pom_castle", "gd_pom_castle"):
+            switches = {"GD_POM_CASTLE": args.state}
+        elif args.name in ("throne", "parcels", "boats", "banners", "hott"):
             switches = {args.name.upper(): args.state}
         else:
             setting = f"{args.name}={args.state}"

@@ -793,6 +793,12 @@ CREATE TABLE IF NOT EXISTS parallax_gdcastle_originals (
   max_expansion TINYINT NOT NULL
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS parallax_gdcastle_point_originals (
+  point_id INT NOT NULL PRIMARY KEY,
+  min_expansion TINYINT NOT NULL,
+  max_expansion TINYINT NOT NULL
+) ENGINE=InnoDB;
+
 -- Open-world holiday progress and flag custody; retain daily claims across undo/reinstall.
 CREATE TABLE IF NOT EXISTS parallax_holiday_progress (
  character_id INT UNSIGNED NOT NULL,
