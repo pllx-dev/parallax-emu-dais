@@ -731,23 +731,12 @@ CREATE TABLE IF NOT EXISTS parallax_hott_grants (
   id INT UNSIGNED NOT NULL PRIMARY KEY,
   granted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
--- PoM expeditions (parallax_eqemu/expeditions; coordinator 2026-11-23): the installer's tables (same DDL) and the two
--- adventure switches mirrored for the Dais (server:pom_hidden_jester:1, server:pom_castle:1; 0 when not installed)
-CREATE TABLE IF NOT EXISTS parallax_pom_expeditions (adventure VARCHAR(32) PRIMARY KEY, enabled INTEGER NOT NULL)
-  ENGINE=InnoDB;
-CREATE TABLE IF NOT EXISTS parallax_pom_runs (uuid VARCHAR(64) PRIMARY KEY, instance_id INTEGER NOT NULL,
-  version INTEGER NOT NULL, revision INTEGER NOT NULL, payload LONGTEXT NOT NULL, expires_at BIGINT NOT NULL)
-  ENGINE=InnoDB;
-CREATE TABLE IF NOT EXISTS parallax_pom_packages (package_id VARCHAR(64) PRIMARY KEY, manifest LONGTEXT NOT NULL)
-  ENGINE=InnoDB;
 -- ToV dollhouse run (parallax_eqemu/tovrun; coordinator GO 2026-11-27): its own switch (the Dais reads it directly,
 -- state source tovdollhouse:tov_dollhouse; no row = off) and package manifest. Same DDL as tovrun/install.py.
 CREATE TABLE IF NOT EXISTS parallax_tov_dollhouse (adventure VARCHAR(32) PRIMARY KEY, enabled INTEGER NOT NULL)
   ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS parallax_tov_dollhouse_packages (package_id VARCHAR(64) PRIMARY KEY,
   manifest LONGTEXT NOT NULL) ENGINE=InnoDB;
-ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS pom_hidden_jester TINYINT NULL;
-ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS pom_castle TINYINT NULL;
 -- classic movement from TAKP (parallax_eqemu/eradata/movement.py, coordinator GO 2026-11-23): what the step set, written
 -- by its apply each run, so the verify check is a join (the data is too big for a mysql -e argument)
 -- movement's map (2026-11-24, .73): each data group's anchor spawns + NPC names, and the server's id of that group

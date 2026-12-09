@@ -932,10 +932,6 @@ if [ -n "${AA_SWITCHES:-}" ]; then
     log "AA switches $AA_SWITCHES"
     PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.aaswitch write-sql "$AA_SWITCHES" | apply
 fi
-# PoM expeditions' two switches as the Dais reads them (remote/pom_expeditions.sh changes them; 0 when not installed)
-mysql "$db" -e "UPDATE parallax_server SET
-    pom_hidden_jester = COALESCE((SELECT enabled FROM parallax_pom_expeditions WHERE adventure = 'hidden_jester'), 0),
-    pom_castle = COALESCE((SELECT enabled FROM parallax_pom_expeditions WHERE adventure = 'castle'), 0) WHERE id = 1"
 aa_states="$(mysql -N "$db" -e "$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.aaswitch states-sql)")"
 log "AA switches apply (stored: ${aa_states:-none, every switch at its default}), level cap at Character:MaxLevel"
 { PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.aaswitch uncap-sql
