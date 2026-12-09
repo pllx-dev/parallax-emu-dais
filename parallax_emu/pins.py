@@ -18,7 +18,7 @@ PERL_MODULES = [
 TOB_RELEASE = "vendor-eqemu-tob-58188e2b8"
 TOB_ASSET = "parallax-58188e2b8.tar.gz"
 TOB_SHA256 = "c651524be123ddd798fe560c9f4649af5ad9ea1759af43876046572b152140eb"
-EDITION_TEMPLATES = {'classic-pop': ('classic-pop-v6', 'cc354407b81f2804924835612d5ef90149f068381d395c62658705eabcc5fd87'), 'parallax-ldon': ('parallax-ldon-v6', '93d3672aca93ad4e0c894da55e9b1ce326e675f6858f6c0be90f95701340da6e')}
+EDITION_TEMPLATES = {'classic-pop': ('classic-pop-v6', 'b8665458235beb38ec19763150e5f115cbc73162e2c76e0781c1036b4fbb0fe8'), 'parallax-ldon': ('parallax-ldon-v6', 'a956ed26ef2233afc6283fa8d12cd8538e691e83808310fab00785181240f5c0')}
 
 # Loaded by `features` only while their table is missing (they start with DROP TABLE), pinned to the server's tag.
 FEATURE_SQL = {
