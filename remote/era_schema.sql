@@ -731,10 +731,6 @@ CREATE TABLE IF NOT EXISTS parallax_hott_grants (
   id INT UNSIGNED NOT NULL PRIMARY KEY,
   granted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
--- ToV dollhouse run (parallax_eqemu/tovrun; coordinator GO 2026-11-27): its own switch (the Dais reads it directly,
--- state source tovdollhouse:tov_dollhouse; no row = off) and package manifest. Same DDL as tovrun/install.py.
-CREATE TABLE IF NOT EXISTS parallax_tov_dollhouse (adventure VARCHAR(32) PRIMARY KEY, enabled INTEGER NOT NULL)
-  ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS parallax_tov_dollhouse_packages (package_id VARCHAR(64) PRIMARY KEY,
   manifest LONGTEXT NOT NULL) ENGINE=InnoDB;
 -- classic movement from TAKP (parallax_eqemu/eradata/movement.py, coordinator GO 2026-11-23): what the step set, written
