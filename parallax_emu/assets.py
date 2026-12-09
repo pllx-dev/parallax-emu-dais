@@ -9,6 +9,9 @@ import tempfile
 from urllib.request import urlopen
 
 
+from parallax_emu import pins
+
+
 RELEASES = "https://github.com/pllx-dev/parallax-emu-dais/releases/download"
 
 
@@ -27,7 +30,8 @@ def fetch_verified(directory, release: str, asset: str, sha256: str) -> Path:
     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as pending:
         temporary = Path(pending.name)
         try:
-            with urlopen(f"{RELEASES}/{release}/{asset}", timeout=60) as response:
+            base = pins.DAIS_CHANNEL_URL if release == pins.DAIS_RELEASE else RELEASES
+            with urlopen(f"{base}/{release}/{asset}", timeout=60) as response:
                 shutil.copyfileobj(response, pending)
             pending.flush()
             with temporary.open("rb") as handle:
