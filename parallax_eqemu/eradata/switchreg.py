@@ -16,6 +16,10 @@ state_source, how the Dais reads the state (each read returns on or off; anythin
 - startlight:<light>           on when parallax_startlight.light (id 1; no row: 'candle') equals light;
 - aa:<name>[:<default>]        on when COALESCE(parallax_aa_switches.state for the name, default) = 1 (default 0;
                                eradata/aaswitch.py, owner 2026-11-23);
+- tovdollhouse:<name>          on when parallax_tov_dollhouse.enabled = 1 for the name (no table or no row: off). That
+                               table is the dollhouse's own and the authoritative store (parallax_eqemu/tovrun;
+                               coordinator 2026-11-27, Codex prime's option b): nothing mirrors it into
+                               parallax_server.
 - none                         a part: no state of its own (it follows its parent).
 section (optional, owner 2026-11-23): a display group label. No new node kind: a section is an id prefix plus this
 label; the Dais groups by the label and falls back to the prefix, so an older Dais lists the nodes flat. Nodes under
@@ -42,7 +46,7 @@ SECTIONS = {"qol": "Player UI / quality of life", "aa.later": "Later AAs", "aa.g
 _ID = re.compile(r"[a-z0-9_.]{1,48}")
 _SOURCES = (re.compile(r"server:[a-z_]+(:[01])?"), re.compile(r"step:[a-z_]+"), re.compile(r"event:[a-z_]+"),
             re.compile(r"ornament:[a-z_]+"), re.compile(r"startlight:(candle|lantern)"), re.compile(r"aa:[a-z0-9_]+(:[01])?"),
-            re.compile(r"none"))
+            re.compile(r"tovdollhouse:tov_dollhouse"), re.compile(r"none"))
 ERAS = range(0, 7)
 
 
