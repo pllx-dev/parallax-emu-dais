@@ -731,8 +731,6 @@ CREATE TABLE IF NOT EXISTS parallax_hott_grants (
   id INT UNSIGNED NOT NULL PRIMARY KEY,
   granted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-CREATE TABLE IF NOT EXISTS parallax_tov_dollhouse_packages (package_id VARCHAR(64) PRIMARY KEY,
-  manifest LONGTEXT NOT NULL) ENGINE=InnoDB;
 -- classic movement from TAKP (parallax_eqemu/eradata/movement.py, coordinator GO 2026-11-23): what the step set, written
 -- by its apply each run, so the verify check is a join (the data is too big for a mysql -e argument)
 -- movement's map (2026-11-24, .73): each data group's anchor spawns + NPC names, and the server's id of that group
