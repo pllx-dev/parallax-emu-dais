@@ -231,17 +231,9 @@ def _patch_bor(text: str) -> str | None:
     return text.replace("32000", "32013")
 
 
-POM_BEGIN = "\n-- BEGIN PARALLAX POM MASK CUSTODY"
-
-
 def _patch_player(text: str) -> str | None:
-    """The lock block goes above PoM's mask custody block when there is one (PoM's installer appended its block after
-    ours and pins the whole file's sha256), so restore then apply gives the file back byte for byte; else at the end."""
     if "function event_connect" not in text or BEGIN in text:
         return None
-    at = text.find(POM_BEGIN)
-    if at >= 0:
-        return text[:at] + LOCK + text[at:]
     return text + ("" if text.endswith("\n") else "\n") + LOCK
 
 

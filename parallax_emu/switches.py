@@ -40,7 +40,7 @@ COLUMNS = {
     "froglok_home": ("pok", "gukta", None), "switch_off_chars": ("keep", "lock", None),
     "research_vendor": FLAG, "woodelf_beastlord": FLAG, "froglok_monk": FLAG, "beastlord": FLAG, "pok_all": FLAG,
     "boats": FLAG, "banners": FLAG, "mercs_a": FLAG, "mercs_a_hiring_pok": FLAG, "mercs_a_autonomy": FLAG,
-    "hott": FLAG, "guildbank": FLAG, "personaltribute": FLAG, "pom_hidden_jester": FLAG, "pom_castle": FLAG,
+    "hott": FLAG, "guildbank": FLAG, "personaltribute": FLAG,
     "dais_buttons": FLAG, "gd_pom_castle": FLAG, "hotzones": (0, 1),
 }
 # parallax_server columns that are not edition switches: identity, the record, time, the era run's own (throne and
