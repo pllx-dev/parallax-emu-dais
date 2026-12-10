@@ -161,7 +161,7 @@ Run `deploy/docker/parallax-docker cli era 6` on the Docker host to change the g
   - tailscale mesh: userspace mode, with `tailscale serve` forwarding tailnet :3000 and :3500 to the Dais. Use an
     auth key tagged for admins, and tailnet ACLs that allow only admins.
 - **A tunnel needs the Dais published on loopback.** A container on any Docker network can reach a port the host
-  publishes on its own addresses (bridge isolation does not cover published ports; wwow-emu proof, 10 Dec). So
+  publishes on its own addresses. So
   `PARALLAX_TUNNEL=cloudflared` is refused together with a non-loopback `PARALLAX_DAIS_BIND_IP`. Admins come in
   through a mesh container, which forwards inside the admin network, or the host's `tailscale serve` to
   127.0.0.1:3000.
