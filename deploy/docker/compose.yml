@@ -2,7 +2,14 @@
 # which renders $PARALLAX_HOME/compose.env; don't run compose by hand without that env file.
 #
 # Docker-published ports bypass ufw. Every publish names its address: the Dais stays on PARALLAX_DAIS_BIND
-# (127.0.0.1 or the tailnet IP), and the game ports move to a public address only when PARALLAX_PUBLIC_GAME=on.
+# (127.0.0.1, or the mesh IP once it has an admin), the player portal (3500) on PARALLAX_PORTAL_BIND (private),
+# and the game ports move to a public address only when PARALLAX_PUBLIC_GAME=on.
+#
+# Networks (installer-network-portal 2026-12-10): db owns the shared namespace and sits on `admin` (publishes and
+# meshes) and `edge` (internal; only the tunnel connector joins it). The Dais binds its admin listener to
+# 127.0.0.1 and the admin address only (DAIS_ADMIN_BIND), so the tunnel reaches the portal and never :3000.
+# Optional containers are compose profiles that parallax-docker turns on (COMPOSE_PROFILES in compose.env) only
+# when the owner's secret file exists; a mesh also waits until the Dais has an admin.
 # Never published: MariaDB 3306, world telnet 9000/tcp and 9001/tcp, login 5998/tcp.
 name: parallax
 
@@ -34,11 +41,15 @@ services:
     # The game joins this network namespace, so its publishes live here.
     ports:
       - "${PARALLAX_DAIS_BIND:?}:3000:3000/tcp"
+      - "${PARALLAX_PORTAL_BIND:?}:3500:3500/tcp"
       - "${PARALLAX_GAME_BIND:?}:5998:5998/udp"
       - "${PARALLAX_GAME_BIND:?}:5999:5999/udp"
       - "${PARALLAX_GAME_BIND:?}:9000:9000/udp"
       - "${PARALLAX_GAME_BIND:?}:7778:7778/udp"
       - "${PARALLAX_GAME_BIND:?}:7000-7400:7000-7400/udp"
+    networks:
+      admin: {ipv4_address: 172.31.250.10, gw_priority: 100}   # publishes land here (DB_ADMIN_IP)
+      edge: {ipv4_address: 172.31.251.10}                       # the portal for the tunnel (DB_EDGE_IP)
     healthcheck:
       test: ["CMD", "mariadb-admin", "--connect-timeout=2", "ping"]
       interval: 10s
@@ -74,6 +85,12 @@ services:
     stop_grace_period: 120s
     environment:
       TZ: "${PARALLAX_TZ:?}"
+      # dais.service gets these through parallax-unitd (DAIS_PASSTHROUGH): the portal and the admin bind.
+      DAIS_PORTAL_PORT: "3500"
+      DAIS_ADMIN_BIND: "127.0.0.1,172.31.250.10"
+      DAIS_PORTAL_SELF_SIGNED: "${PARALLAX_PORTAL_SELF_SIGNED:?}"
+      DAIS_PORTAL_CERT: "${PARALLAX_PORTAL_CERT_FILE:-}"
+      DAIS_PORTAL_KEY: "${PARALLAX_PORTAL_KEY_FILE:-}"
     volumes:
       - parallax_dbsock:/run/mysqld
       - parallax_home:/home/eqemu
@@ -89,6 +106,86 @@ services:
       start_period: 120s
     logging: *logging
 
+  # --- optional containers (profiles; parallax-docker turns each on only when its secret file exists) ---------
+  tunnel:
+    # Cloudflare Tunnel connector: publishes ONLY the portal. Its route (set in the owner's Cloudflare dashboard)
+    # is https://172.31.251.10:3500 with No TLS Verify (or the Origin CA certificate). It cannot reach :3000.
+    image: "cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254"
+    profiles: ["tunnel"]
+    container_name: parallax-tunnel
+    restart: unless-stopped
+    mem_limit: 128m
+    user: "0:0"                     # reads the 0600 root-owned secret file; no capabilities, read-only root
+    cap_drop: ["ALL"]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN_FILE: /run/secrets/cf_tunnel_token
+    secrets: [cf_tunnel_token]
+    networks: [edge, egress]
+    depends_on: [db]
+    logging: *logging
+
+  mesh-tailscale:
+    # Tailscale in userspace mode (no capabilities, no device): the admin Dais and the portal on the tailnet
+    # through `tailscale serve`. Started only once the Dais has an admin.
+    image: "tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4"
+    profiles: ["mesh-tailscale"]
+    container_name: parallax-mesh-tailscale
+    hostname: "${PARALLAX_SHORT_NAME:?}-dais"
+    restart: unless-stopped
+    mem_limit: 192m
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      TS_AUTHKEY: "file:/run/secrets/ts_authkey"
+      TS_USERSPACE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+    configs:
+      - {source: ts_serve, target: /config/serve.json}
+    secrets: [ts_authkey]
+    volumes:
+      - parallax_tailscale:/var/lib/tailscale
+    networks: [admin]
+    depends_on: [db]
+    logging: *logging
+
+  mesh-cloudflare:
+    # Cloudflare One admin mesh: a second, separate connector whose private network route (set by the owner)
+    # is 172.31.250.10/32, reached with the WARP client under the owner's Access policy. Only once an admin exists.
+    image: "cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254"
+    profiles: ["mesh-cloudflare"]
+    container_name: parallax-mesh-cloudflare
+    restart: unless-stopped
+    mem_limit: 128m
+    user: "0:0"
+    cap_drop: ["ALL"]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN_FILE: /run/secrets/cf_mesh_token
+    secrets: [cf_mesh_token]
+    networks: [admin]
+    depends_on: [db]
+    logging: *logging
+
+networks:
+  admin: {name: parallax_admin, ipam: {config: [{subnet: 172.31.250.0/28}]}}
+  edge: {name: parallax_edge, internal: true, ipam: {config: [{subnet: 172.31.251.0/28}]}}
+  egress: {name: parallax_egress}     # the tunnel's way out; nothing else joins it
+
+secrets:
+  cf_tunnel_token: {file: "${PARALLAX_HOME:?}/secrets/cf_tunnel_token"}
+  cf_mesh_token: {file: "${PARALLAX_HOME:?}/secrets/cf_mesh_token"}
+  ts_authkey: {file: "${PARALLAX_HOME:?}/secrets/ts_authkey"}
+
+configs:
+  ts_serve:
+    content: |
+      {"TCP": {"3000": {"TCPForward": "172.31.250.10:3000"}, "3500": {"TCPForward": "172.31.250.10:3500"}}}
+
 volumes:
   parallax_db: {name: parallax_db}
   parallax_dbsock: {name: parallax_dbsock}
@@ -96,3 +193,4 @@ volumes:
   parallax_opt: {name: parallax_opt}
   parallax_units: {name: parallax_units}
   parallax_backups: {name: parallax_backups}
+  parallax_tailscale: {name: parallax_tailscale}
