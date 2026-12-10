@@ -202,7 +202,7 @@ def answer_problems(answers: dict) -> list[str]:
         if answers[key] not in allowed:
             problems.append(f"{key} must be one of {', '.join(allowed)}, not {answers[key]!r}")
     if answers["PARALLAX_TUNNEL"] != "off" and dais is not None and not dais.is_loopback:
-        # Bridge isolation does not cover host-published ports (wwow-emu 2026-12-10): the tunnel's egress could
+        # Bridge isolation does not cover host-published ports: the tunnel's egress could
         # reach a Dais published on the mesh address. With a tunnel, the admin comes in through a mesh container.
         problems.append("PARALLAX_TUNNEL needs PARALLAX_DAIS_BIND_IP=127.0.0.1: a container on the tunnel's network "
                         "can reach a host-published Dais; reach the admin through PARALLAX_MESH or the host's "
@@ -879,7 +879,7 @@ def current_publishes() -> set:
 
 
 def port_conflicts(plan, current: set, can_bind=can_bind) -> list[str]:
-    """TCP publishes some other program holds already (wwow-emu 2026-12-10: `tailscale serve` on 3000)."""
+    """TCP publishes some other program holds already (for example, `tailscale serve` on 3000)."""
     problems = []
     for proto, number, ip in sorted(_expand_plan(plan)):
         if proto == "tcp" and (proto, number, ip) not in current and not can_bind(ip, int(number)):
