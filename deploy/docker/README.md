@@ -134,6 +134,39 @@ Run `deploy/docker/parallax-docker cli era 6` on the Docker host to change the g
   first run doesn't make the admin. Keep `PARALLAX_BIND_IP=127.0.0.1` and make the admin on the Dais's own setup
   page through an SSH tunnel to 127.0.0.1:3000, until the Dais gains an initializer that reads stdin or a file.
 
+## Networking: the portal, the admin mesh and the tunnel (2026-12-10)
+
+| Answer | Values | What it does |
+|---|---|---|
+| `PARALLAX_DAIS_BIND_IP` | `127.0.0.1` (default) or the host's mesh address | The admin Dais (TCP 3000). Published on loopback until the Dais has an admin (`dais-admin` in `PARALLAX_HOME`, written by `up`'s probe), then here. Run `up` again after making the admin. |
+| `PARALLAX_MESH` | `none` (default), `tailscale`, `cloudflare` | An admin mesh container on the `admin` network. Starts only once the Dais has an admin and the token file exists. |
+| `PARALLAX_TUNNEL` | `off` (default), `cloudflared` | The Cloudflare Tunnel connector for the player portal only. |
+| `PARALLAX_PORTAL_HOSTNAME` | a DNS name | Printed in the route the owner sets in Cloudflare. |
+| `PARALLAX_PORTAL_CERT` | `self-signed` (default), `origin-ca` | How the portal proves itself to the tunnel. `origin-ca` needs `secrets/portal_origin_cert` and `secrets/portal_origin_key`. |
+
+- **The portal** (TCP 3500, HTTPS, portal routes only) runs in every install. It is published on `PARALLAX_BIND_IP`
+  (private) and never follows a public game bind.
+- **Isolation.** db owns the namespace and sits on `admin` (172.31.250.10) and `edge` (172.31.251.10, internal).
+  The Dais binds its admin listener to `127.0.0.1,172.31.250.10` (`DAIS_ADMIN_BIND`, passed through parallax-unitd).
+  The tunnel joins `edge` and its own `egress` network only, so it reaches the portal and never :3000. `up` starts
+  the tunnel only after a guard reads the namespace's sockets and finds the admin listener on those two addresses
+  alone. A Dais too old to honour `DAIS_ADMIN_BIND` fails the guard, and the tunnel stays off.
+- **Tokens** are files the owner makes, 0600 in `secrets/`: `cf_tunnel_token`, `ts_authkey`, `cf_mesh_token`.
+  They are never generated, never in argv, the environment or `compose.env`, and `leakcheck` covers them. Without a
+  token file, its container is skipped and `render` says why.
+- **Routes the owner sets** (a token-managed tunnel takes its routes from the dashboard):
+  - tunnel: `<hostname>` to `https://172.31.251.10:3500`, with No TLS Verify on (or the Origin CA certificate).
+  - cloudflare mesh: the private network `172.31.250.10/32` on the mesh tunnel. Admins use the WARP client under an
+    Access policy that names them.
+  - tailscale mesh: userspace mode, with `tailscale serve` forwarding tailnet :3000 and :3500 to the Dais. Use an
+    auth key tagged for admins, and tailnet ACLs that allow only admins.
+- **A tunnel needs the Dais published on loopback.** A container on any Docker network can reach a port the host
+  publishes on its own addresses (bridge isolation does not cover published ports; wwow-emu proof, 10 Dec). So
+  `PARALLAX_TUNNEL=cloudflared` is refused together with a non-loopback `PARALLAX_DAIS_BIND_IP`. Admins come in
+  through a mesh container, which forwards inside the admin network, or the host's `tailscale serve` to
+  127.0.0.1:3000.
+- No mesh and no tunnel keeps the old behaviour: loopback plus an SSH tunnel.
+
 ## The host bridge unit
 
 `parallax-docker.service` (in this folder): a oneshot the bootstrap installs verbatim. It runs

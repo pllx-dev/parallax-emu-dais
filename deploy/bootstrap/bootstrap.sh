@@ -36,13 +36,18 @@ usage() {
 bootstrap.sh [--dry-run] --profile vps-docker --era 0-6 --hostname NAME
              [--display-name NAME] [--timezone ZONE]
              [--bind-ip IPV4] [--advertise-address HOST] [--docker-versions FILE]
+             [--mesh none|tailscale|cloudflare] [--tunnel off|cloudflared]
+             [--portal-hostname NAME]
 bootstrap.sh [--dry-run] --uninstall
 bootstrap.sh [--dry-run] --hardening audit|stage|confirm|rollback
 
 Run without answers on a terminal to use prompts. With answers, there are no
 prompts. The VPS keeps provider networking. Use a local Tailscale IPv4 address
 to bind the game to the tailnet. The game defaults to 127.0.0.1. The Dais
-always binds to loopback.
+binds to loopback until it has an admin. The player portal (3500) binds with
+the game's private address. --mesh adds an admin mesh container and --tunnel
+a Cloudflare Tunnel connector for the portal only. Each starts only once the
+owner puts its token in $state_dir/secrets (0600); tokens never go in argv.
 HELP
 }
 
@@ -52,7 +57,7 @@ parse_args() {
             --help|-h) usage; exit ;;
             --dry-run) dry_run=yes ;;
             --uninstall) uninstall=yes ;;
-            --profile|--era|--hostname|--display-name|--timezone|--bind-ip|--advertise-address|--docker-versions|--hardening)
+            --profile|--era|--hostname|--display-name|--timezone|--bind-ip|--advertise-address|--docker-versions|--hardening|--mesh|--tunnel|--portal-hostname)
                 [[ -n ${2:-} && $2 != --* ]] || die "$1 needs a value"
                 case $1 in
                     --profile) profile_name=$2 ;;
@@ -64,6 +69,9 @@ parse_args() {
                     --advertise-address) advertise=$2 ;;
                     --docker-versions) docker_versions=$2 ;;
                     --hardening) hardening=$2 ;;
+                    --mesh) mesh=$2 ;;
+                    --tunnel) tunnel=$2 ;;
+                    --portal-hostname) portal_hostname=$2 ;;
                 esac
                 shift ;;
             *) die "Unknown option $1. See --help." ;;
@@ -117,6 +125,26 @@ collect_answers() {
         die "--bind-ip must be loopback or assigned to this host's tailscale0 interface"
     advertise=${advertise:-$bind_ip}
     valid_host "$advertise" || die "Invalid --advertise-address"
+    mesh=${mesh:-none}
+    [[ $mesh =~ ^(none|tailscale|cloudflare)$ ]] || die "--mesh must be none, tailscale or cloudflare"
+    tunnel=${tunnel:-off}
+    [[ $tunnel =~ ^(off|cloudflared)$ ]] || die "--tunnel must be off or cloudflared"
+    [[ -z $portal_hostname ]] || valid_host "$portal_hostname" || die "Invalid --portal-hostname"
+}
+
+network_token_notes() {
+    local secret
+    case $mesh in
+        tailscale) secret=ts_authkey ;;
+        cloudflare) secret=cf_mesh_token ;;
+        *) secret='' ;;
+    esac
+    if [[ -n $secret ]]; then
+        say "Admin mesh ($mesh): put its token in $state_dir/secrets/$secret (0600); it starts once the Dais has an admin."
+    fi
+    if [[ $tunnel == cloudflared ]]; then
+        say "Portal tunnel: put the tunnel token in $state_dir/secrets/cf_tunnel_token (0600), then run parallax-docker up."
+    fi
 }
 
 os_field() {
@@ -282,10 +310,8 @@ check_ports() {
     if [[ -n $docker_root ]]; then inventory_docker; fi
     declared=$(profile_call ports) || die "Docker profile could not enumerate its ports"
     normalise_ports "$reported_game_bind" <<< "$declared" >/dev/null ||
-        die "Docker profile port inventory is invalid. Dais TCP 3000 must be on loopback."
-    while read -r protocol port _; do
-        publication_bind=$bind_ip
-        if [[ $protocol == tcp && $port == 3000 ]]; then publication_bind=127.0.0.1; fi
+        die "Docker profile port inventory is invalid. Dais TCP 3000 must be on loopback (or the mesh address)."
+    while read -r protocol port publication_bind; do
         first=${port%-*}
         last=${port#*-}
         say "Docker publication planned: $publication_bind $protocol/$port"
@@ -323,6 +349,10 @@ render_answers() {
     printf '%s=%s\n' PARALLAX_SERVER_NAME "$display_name" PARALLAX_SHORT_NAME "${hostname%%.*}" \
         PARALLAX_EDITION parallax-ldon PARALLAX_ERA "$era" PARALLAX_TZ "$timezone" \
         PARALLAX_BIND_IP "$bind_ip" PARALLAX_PUBLIC_GAME off PARALLAX_ADVERTISE_ADDRESS "$advertise"
+    # Only choices that differ from the profile's defaults, so earlier installs resume with the same answers.
+    if [[ $mesh != none ]]; then printf '%s=%s\n' PARALLAX_MESH "$mesh"; fi
+    if [[ $tunnel != off ]]; then printf '%s=%s\n' PARALLAX_TUNNEL "$tunnel"; fi
+    if [[ -n $portal_hostname ]]; then printf '%s=%s\n' PARALLAX_PORTAL_HOSTNAME "$portal_hostname"; fi
 }
 
 require_root() {
@@ -347,14 +377,16 @@ lock_state() {
 
 check_saved_answers() {
     local saved
-    # The profile defaults this optional answer to loopback. Accept either representation.
-    saved=$(awk -F= '
+    # The profile defaults this optional answer to loopback; the operator may set the --bind-ip (mesh) address,
+    # which the profile uses only once the Dais has an admin.
+    saved=$(awk -F= -v bind="$bind_ip" '
         $1 ~ /^[[:space:]]*PARALLAX_DAIS_BIND_IP[[:space:]]*$/ {
-            if ($0 != "PARALLAX_DAIS_BIND_IP=127.0.0.1" || seen++) exit 1
+            if (($0 != "PARALLAX_DAIS_BIND_IP=127.0.0.1" && $0 != "PARALLAX_DAIS_BIND_IP=" bind) || seen++) exit 1
             next
         }
         {print}
-    ' "$state_dir/answers.env") || die "PARALLAX_DAIS_BIND_IP must be 127.0.0.1 and appear at most once"
+    ' "$state_dir/answers.env") ||
+        die "PARALLAX_DAIS_BIND_IP must be 127.0.0.1 (or the --bind-ip address) and appear at most once"
     cmp -s <(printf '%s\n' "$saved") <(render_answers) ||
         die "Existing answers differ. Use the original settings to resume this installation."
 }
@@ -385,7 +417,7 @@ normalise_ports() {
             for (port = first; port <= last; port++) {
                 key = $1 " " port
                 if (key == "tcp 3000") {
-                    if ($2 != "3000" || $3 != "127.0.0.1") invalid=1
+                    if ($2 != "3000" || ($3 != "127.0.0.1" && $3 != bind)) invalid=1
                 } else if ($3 != bind) {
                     invalid=1
                 }
@@ -549,7 +581,7 @@ start_profile() {
 
 main() {
     local profile_name='' era='' hostname='' display_name='' timezone='' bind_ip='' advertise=''
-    local dry_run=no uninstall=no hardening='' log_file='' docker_versions='' lock_fd
+    local dry_run=no uninstall=no hardening='' mesh='' tunnel='' portal_hostname='' log_file='' docker_versions='' lock_fd
     local -a pins=()
     local os release suite virt cloud services listeners docker_root cpu ram disk
     local own_ports='' others=''
@@ -599,6 +631,7 @@ main() {
         if [[ -f $profile_dir/$service_name ]]; then
             say "Would install $service_name and start and enable it after profile verification"
         fi
+        network_token_notes
         say "Hardening is a separate phase. Use --hardening audit."
         return
     fi
@@ -617,6 +650,7 @@ main() {
     start_profile
     profile_action verify
     install_profile_service
+    network_token_notes
     say "VPS profile verified. Run --hardening audit to check the management path."
 }
 

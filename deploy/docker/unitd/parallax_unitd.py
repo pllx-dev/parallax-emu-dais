@@ -41,6 +41,9 @@ APPROVED_UNITS = frozenset({"dais.service", "eqemu-game.service", "spire.service
                             "parallax-events.service", "parallax-events.timer",
                             "parallax-hotzones.service", "parallax-hotzones.timer"})
 UNPRIVILEGED_READ_VERBS = {"is-active", "is-enabled", "is-failed", "show"}
+# The container settings dais.service gets from compose (installer-network-portal 2026-12-10); nothing else passes.
+DAIS_PASSTHROUGH = ("DAIS_ADMIN_BIND", "DAIS_PORTAL_PORT", "DAIS_PORTAL_SELF_SIGNED", "DAIS_PORTAL_CERT",
+                    "DAIS_PORTAL_KEY")
 UNPRIVILEGED_UNITS = frozenset({GAME_UNIT, "dais.service", "mariadb.service"})
 STATUS_PROPERTIES = frozenset({"Id", "LoadState", "ActiveState", "SubState", "MainPID", "UnitFileState"})
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9@_.:-]{0,120}\.(service|timer)")
@@ -261,6 +264,9 @@ class Manager:
         env = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
         if os.environ.get("TZ"):
             env["TZ"] = os.environ["TZ"]          # the container's zone (compose TZ); a drop-in may override it
+        if unit.name == "dais.service":
+            # compose's Dais settings (portal port, admin bind, portal certificate); a named list, never a secret
+            env.update({key: os.environ[key] for key in DAIS_PASSTHROUGH if os.environ.get(key)})
         user = unit.get("Service", "User")
         if user:
             try:
