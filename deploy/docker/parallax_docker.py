@@ -14,6 +14,7 @@ import argparse
 import datetime
 import hashlib
 import ipaddress
+import json
 import os
 import re
 import shlex
@@ -818,6 +819,40 @@ def remove_inactive(profiles: list[str]) -> list[str]:
     return lines
 
 
+def portal_ready(*, wait: bool = False) -> bool:
+    # The fixed loopback listener may use a self-signed certificate or an Origin CA certificate.
+    retry = ["--retry", "10", "--retry-delay", "1", "--retry-connrefused"] if wait else []
+    done = run(["docker", "exec", GAME_CONTAINER, "curl", "--fail", "--silent", "--insecure",
+                "--max-time", "2", *retry, f"https://127.0.0.1:{PORTAL_PUBLISH[1]}/healthz"],
+               capture_output=True, text=True)
+    if done.returncode:
+        return False
+    try:
+        response = json.loads(done.stdout)
+    except ValueError:
+        return False
+    return isinstance(response, dict) and response.get("ok") is True
+
+
+def portal_setup() -> tuple[int, list[str]]:
+    """Provision the restricted portal account and verify it without recreating any container."""
+    if portal_ready():
+        return 0, ["portal: database ready"]
+    # MariaDB root uses socket authentication. The Dais reads its encryption key from the existing game config
+    # and stores the encrypted portal password in the database. Keep all command output private.
+    provisioned = run(["docker", "exec", "-i", "-u", "root", "-w", "/home/eqemu/server", GAME_CONTAINER,
+                       "flock", "/run/parallax-portal-db.lock", "./dais", "portal:db-user", "--apply",
+                       "--admin-dsn-stdin"], input="root@unix(/run/mysqld/mysqld.sock)/\n",
+                      capture_output=True, text=True)
+    if provisioned.returncode:
+        return 1, [f"FAIL portal database provisioning (exit {provisioned.returncode})"]
+    restarted = run(["docker", "exec", GAME_CONTAINER, "systemctl", "restart", "dais"],
+                    capture_output=True, text=True)
+    if restarted.returncode or not portal_ready(wait=True):
+        return 1, ["FAIL portal database is unavailable after restarting Dais"]
+    return 0, ["portal: database account configured and healthy"]
+
+
 def install_portal_origin(home: str) -> list[str]:
     """origin-ca: the owner's Origin CA certificate and key into the Dais's portal directory (stdin, never argv);
     the Dais restarts only when they changed."""
@@ -1144,7 +1179,8 @@ def firstrun(host, home: str, install=None) -> tuple[int, list[str]]:
     if state == "complete" and host.run(f"test -f {FIRSTRUN_MARKER}.pending", check=False).returncode == 0:
         state = "partial"
     if state == "complete":
-        return 0, ["firstrun: already done (parallax_server has its row); nothing to do"]
+        code, portal = portal_setup()
+        return code, ["firstrun: game already installed", *portal]
     notes = []
     if state == "partial":
         # template_install.sh carries on after its seed and never loads the database twice; a seed that was cut off
@@ -1182,6 +1218,8 @@ def firstrun(host, home: str, install=None) -> tuple[int, list[str]]:
         return 1, after + [f"firstrun: install exit {code}, but the container is no longer locked down"]
     if code == 0:
         host.run(f"rm -f {FIRSTRUN_MARKER}.pending")
+        portal_code, portal = portal_setup()
+        return portal_code, notes + ["firstrun: game installed", *portal, f"NOTE {DAIS_ADMIN_KNOWN_ITEM}"]
     if code == 4:
         notes.append("firstrun: the database seed was interrupted earlier; follow the recovery above, or "
                      "parallax-docker reset-firstrun --yes to start from empty volumes")
@@ -1281,7 +1319,8 @@ def main(argv: list[str]) -> int:
     commands.add_parser("leakcheck", help="no secret value in images, container config, logs or compose.env")
     commands.add_parser("secrets", help="create missing secret files (never overwrites)")
     commands.add_parser("up", help="render, secrets, build if needed, start db then game, wait for healthy")
-    commands.add_parser("firstrun", help="the install steps inside the game container (skipped once done)")
+    commands.add_parser("firstrun", help="install the game and configure the player portal database")
+    commands.add_parser("portal-setup", help="configure and verify the player portal database")
     commands.add_parser("verify", help="verify_base/pop/era inside; 0 only on 0 FAIL")
     commands.add_parser("down", help="stop the game (Dais stop contract), then the database; volumes kept")
     commands.add_parser("stop-game", help="stop the game only (Dais stop contract); MariaDB keeps running")
@@ -1381,6 +1420,10 @@ def main(argv: list[str]) -> int:
         except (ValueError, OSError, subprocess.CalledProcessError) as error:
             print(f"firstrun failed: {error}", file=sys.stderr)
             return 1
+        print("\n".join(lines))
+        return code
+    if args.command == "portal-setup":
+        code, lines = portal_setup()
         print("\n".join(lines))
         return code
     if args.command == "verify":
