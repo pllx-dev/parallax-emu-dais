@@ -2,11 +2,11 @@
 use. The private installer's settings star-import this module, so each pin has exactly one copy."""
 
 # The Dais, the control panel every Parallax server runs in place of Spire.
-DAIS_VERSION = "d51c6655"   # public Dais 1.0.4
+DAIS_VERSION = "017abca8"   # Dais 1.0.5
 DAIS_CHANNEL_URL = "https://github.com/pllx-dev/dais-public/releases/download"
-DAIS_RELEASE = "dais-v1.0.4"
-DAIS_ASSET = "dais-1.0.4-linux-amd64"
-DAIS_SHA256 = "9cb776308d290f0cb8ba205de85089a0ac7d6871dc8bdd539313ad03f61ca580"
+DAIS_RELEASE = "dais-v1.0.5"
+DAIS_ASSET = "dais-1.0.5-linux-amd64"
+DAIS_SHA256 = "d8734a3c99ea94343e6df0d6fc6d30ad01acd11d138d8d4679326c90eb9b5d81"
 PERL_RELEASE = "vendor-eqemu-perl-5.32.1"
 PERL_ASSET = "eqemu-perl-5.32.1-ubuntu24.04-x64.tar.gz"
 PERL_SHA256 = "5de8dd6c0fe04caf429bfc7798b81cf248952b6098c27dd10cad0ec0d2407094"
@@ -19,7 +19,7 @@ PERL_MODULES = [
 TOB_RELEASE = "vendor-eqemu-tob-58188e2b8"
 TOB_ASSET = "parallax-58188e2b8.tar.gz"
 TOB_SHA256 = "c651524be123ddd798fe560c9f4649af5ad9ea1759af43876046572b152140eb"
-EDITION_TEMPLATES = {'classic-pop': ('classic-pop-v6', '04a8eb63117987e121d5da1f2db0db614395caef3a71243cdec4a8d9e0a60937'), 'parallax-ldon': ('parallax-ldon-v6', 'e7a13e24d6933cf59b0d0ecdf3699ea59f1f2e40523179618cb1a40365b37b02')}
+EDITION_TEMPLATES = {'classic-pop': ('classic-pop-v7', '7b620f684b00b6c58d76dc2f5948b795b84c96d31046174bed0555c5f61dd066'), 'parallax-ldon': ('parallax-ldon-v7', 'ef3b922ca9d8e1ef0446beebd0a08584a4c261d883517f6fc38b659b206f28f2')}
 
 # Loaded by `features` only while their table is missing (they start with DROP TABLE), pinned to the server's tag.
 FEATURE_SQL = {
