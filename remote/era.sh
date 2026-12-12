@@ -947,13 +947,14 @@ if [ -n "${BANNERS:-}" ]; then
     banners_value=0; [ "$BANNERS" = on ] && banners_value=1
     mysql "$db" -e "UPDATE parallax_server SET banners = $banners_value WHERE id = 1"
 fi
+bn_state=off
 if [ "$banners_off" = 0 ]; then
-    log "guild banners apply (switch $(mysql -N "$db" -e "SELECT IF(COALESCE(banners, 0) = 1, 'on', 'off') FROM parallax_server WHERE id = 1"))"
+    bn_state="$(mysql -N "$db" -e "SELECT IF(COALESCE(banners, 0) = 1, 'on', 'off') FROM parallax_server WHERE id = 1")"
+    log "guild banners apply (switch $bn_state)"
 else
     log "guild banners off (not allowed on this server, or undone; \`bin/parallax-eqemu banners --host H allow\` turns it on; needs ToB's guild-banners build)"
 fi
 printf '%s\n' "$bn_after" | apply
-bn_state=off; [ "$banners_off" = 0 ] && bn_state=on      # the herald's script (PoK) only while the step is on
 PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.banners quest --quests "$SERVER_DIR/quests" --state "$bn_state"
 if [ -n "${MERCS_A:-}" ]; then
     log "mercs a switches $MERCS_A"

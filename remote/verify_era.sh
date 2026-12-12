@@ -385,6 +385,8 @@ else
         count_is "${bt_now:-}" 0
 fi
 echo "== guild banners (parallax_guild_banner_zones, rule Guild:BannersEnabled; ToB's guild-banners build)"
+bn_quest="$SERVER_DIR/quests/poknowledge/Herald_Tamsin.lua"
+bn_switch=off
 if [ "$(sql "SELECT COUNT(*) FROM parallax_steps_on WHERE step = 'banners'")" != 1 ] \
         || [ "$(sql "SELECT COUNT(*) FROM parallax_steps_off WHERE step = 'banners'")" = 1 ]; then
     echo "NOTE  banners step is not allowed on this server, or undone (\`bin/parallax-eqemu banners --host H allow\` turns it on)"
@@ -392,12 +394,18 @@ if [ "$(sql "SELECT COUNT(*) FROM parallax_steps_on WHERE step = 'banners'")" !=
     check "banners off: no banner zones, the rule not on, neither NPC (found ${bn_now:-?})" count_is "${bn_now:-}" 0
 else
     bn_now="$(sql "$(py parallax_eqemu.eradata.banners check-sql)")"
+    bn_switch="$(sql "SELECT IF(COALESCE(banners, 0) = 1, 'on', 'off') FROM parallax_server WHERE id = 1")"
     bn_state="$(sql "$(py parallax_eqemu.eradata.banners status-sql)" | tr '\t' ' ')"
-    check "banners: the listed zones in place, the rule as the switch says, Herald_Tamsin and Rhondda in PoK (${bn_state:-?}; found ${bn_now:-?})" \
+    check "banners: the listed zones in place, the rule as the switch says, both PoK spawns follow the switch (${bn_state:-?}; found ${bn_now:-?})" \
         count_is "${bn_now:-}" 0
     case "$bn_state" in *"rule unset"*)
         echo "NOTE  banners: the rule Guild:BannersEnabled is absent (an engine without the guild-banners build drops it as orphaned at world start; the next era run on the banners build writes it)" ;; esac
 fi
+case "$bn_switch" in
+    on) check "banners: herald quest installed" grep -q '^-- parallax banners:' "$bn_quest" ;;
+    off) check "banners: installer herald quest absent" test ! -e "$bn_quest" ;;
+    *) check "banners: readable saved switch" false ;;
+esac
 echo "== mercs a (Tessa in PoK, rules MercsA:SystemOn/HiringPoK/RolePolicy from the mercs_a switches; default OFF)"
 if [ "$(sql "SELECT COUNT(*) FROM parallax_steps_on WHERE step = 'mercs_a'")" != 1 ] \
         || [ "$(sql "SELECT COUNT(*) FROM parallax_steps_off WHERE step = 'mercs_a'")" = 1 ]; then

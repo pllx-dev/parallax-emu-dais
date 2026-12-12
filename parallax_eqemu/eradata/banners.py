@@ -13,12 +13,11 @@ on|off`) is written as the engine's master rule Guild:BannersEnabled: true only 
 on. The step writes no other rule (quorum, range, duration and banner race keep the engine's defaults or a hand-set
 rule_values row). Not allowed or undone: no zone rows, the rule false (where the row exists).
 
-The banner NPCs (owner roles 2026-11-28; PORTER and VENDOR below), both written by the step while it is on (only over
+The banner NPCs (owner roles 2026-11-28; PORTER and VENDOR below), both spawned only while the step and switch are on (only over
 rows that are theirs: a foreign row at those ids stays and the check reports it) and removed otherwise:
 - the porter Herald_Tamsin (3350000, ours in id_ranges.json; 3000000+, so spec B's PoK hub never gates her; row
   banners_data/herald.json, vanilla's Halas agent as Vaedra has it, as a human woman) on a platform in PoK, with the
-  banner script (quests/poknowledge/Herald_Tamsin.lua, `quest --quests DIR --state on|off`): she works whatever the
-  switch (the engine's TravelToGuildBanner says why it will not move the player) and on a server without the banners
+  banner script (quests/poknowledge/Herald_Tamsin.lua, `quest --quests DIR --state on|off`): on a server without the banners
   build she says the banner roads are closed;
 - the vendor Rhondda_the_Flagger, "Guild Banners" (vanilla .72's npc 202399, spawn 148637; banners_data/rhondda.json),
   with no script; her list (merchant id 3350000, ours) is only Guild Banner Materials (owner picks 2026-11-29).
@@ -110,7 +109,7 @@ def _insert_npc(npc: Npc) -> str:
             f"INSERT IGNORE INTO spawngroup (id, name, spawn_limit) VALUES ({npc.group}, '{npc.group_name}', 0);\n"
             f"INSERT IGNORE INTO spawnentry (spawngroupID, npcID, chance) VALUES ({npc.group}, {npc.npc}, 100);\n"
             f"INSERT IGNORE INTO spawn2 (id, spawngroupID, zone, version, x, y, z, heading, respawntime, min_expansion, "
-            f"max_expansion) VALUES ({npc.spawn}, {npc.group}, 'poknowledge', 0, {x}, {y}, {z}, {heading}, 640, -1, -1);\n")
+            f"max_expansion) SELECT {npc.spawn}, {npc.group}, 'poknowledge', 0, {x}, {y}, {z}, {heading}, 640, -1, -1 WHERE {SWITCH} = 1;\n")
 
 
 def _npc_sql() -> str:
@@ -201,13 +200,15 @@ def check_sql() -> str:
     listed, the rule not as the switch says, the herald's four rows not all there. A missing rule row is not counted:
     an engine without the guild-banners build deletes it as orphaned at world start (common/rulesys.cpp:534), and absent
     is the engine's default; verify prints a NOTE (seen on .81 2026-11-28)."""
+    spawns = " + ".join(f"(SELECT COUNT(*) FROM spawn2 WHERE id = {npc.spawn} AND spawngroupID = {npc.group})"
+                        for npc in NPCS)
     return ("SELECT /* banners-check */ "
             f"(SELECT COUNT(*) FROM zone z WHERE z.version = 0 AND z.short_name IN ({_LIST}) AND NOT EXISTS "
             f"(SELECT 1 FROM {ZONES_TABLE} b WHERE LOWER(b.zone) = LOWER(z.short_name) AND b.version = 0)) + "
             f"(SELECT COUNT(*) FROM {ZONES_TABLE} WHERE version <> 0 OR LOWER(zone) NOT IN ({_LIST})) + "
             f"(SELECT COUNT(*) FROM rule_values WHERE ruleset_id = 1 AND rule_name = '{RULE}' AND "
             f"rule_value <> IF({SWITCH} = 1, 'true', 'false')) + "
-            f"({4 * len(NPCS)} - (SELECT {_npc_count(True)})) + {_materials_check()} + {_material_rules_check()};\n")
+            f"IF({SWITCH} = 1, {4 * len(NPCS)} - (SELECT {_npc_count(True)}), {spawns}) + {_materials_check()} + {_material_rules_check()};\n")
 
 
 def off_check_sql() -> str:
