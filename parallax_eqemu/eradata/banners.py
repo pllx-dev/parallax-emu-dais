@@ -2,18 +2,17 @@
 
 
 
-Opt-in per server (`bin/parallax-eqemu banners --host H allow`). The step owns parallax_guild_banner_zones, the zones a
+The PoK guild hall includes banner placement. The installer maintains parallax_guild_banner_zones, the zones a
 guild may plant its banner in: outdoor overland Classic-LDoN, excluding cities, planes, guild halls and PoK (41 zones,
 northro/southro replaced by our classic nro/sro). Every era run writes a row for each listed zone the server has at
-version 0, keeps an enabled value someone set by hand, and drops rows for zones not listed. A zone the era has not
-reached stays closed: zoning still applies the era's expansion and flag checks (engine).
+version 0 and eligible in this era, keeps per-zone enabled choices, and removes ineligible rows.
 
-The child switch banners.place (parallax_server.banners, default off; `bin/parallax-eqemu banners-switch --host H
-on|off`) is written as the engine's master rule Guild:BannersEnabled: true only while the step is on and the switch is
+The child switch banners.place (parallax_server.banners; `bin/parallax-eqemu banners-switch --host H
+on|off`) is written as the engine's master rule Guild:BannersEnabled: true only while the guild hall and placement are
 on. The step writes no other rule (quorum, range, duration and banner race keep the engine's defaults or a hand-set
 rule_values row). Not allowed or undone: no zone rows, the rule false (where the row exists).
 
-The banner NPCs (owner roles 2026-11-28; PORTER and VENDOR below), both spawned only while the step and switch are on (only over
+The banner NPCs (owner roles 2026-11-28; PORTER and VENDOR below), both spawned only while the hall and placement are on (only over
 rows that are theirs: a foreign row at those ids stays and the check reports it) and removed otherwise:
 - the porter Herald_Tamsin (3350000, ours in id_ranges.json; 3000000+, so spec B's PoK hub never gates her; row
   banners_data/herald.json, vanilla's Halas agent as Vaedra has it, as a human woman) on a platform in PoK, with the
@@ -38,7 +37,7 @@ from parallax_eqemu import sqlsafe
 STEP = "banners"
 ZONES_TABLE = "parallax_guild_banner_zones"
 RULE = "Guild:BannersEnabled"
-SWITCH = "COALESCE((SELECT banners FROM parallax_server WHERE id = 1), 0)"
+SWITCH = "COALESCE((SELECT guildbank = 1 AND banners = 1 FROM parallax_server WHERE id = 1), 0)"
 ZONES = ("qeytoqrg", "northkarana", "southkarana", "eastkarana", "lakerathe", "rathemtn", "commons", "ecommons",
          "nektulos", "lavastorm", "kithicor", "nro", "sro", "oasis", "innothule", "feerrott", "everfrost", "butcher",
          "steamfont", "dreadlands", "burningwood", "frontiermtns", "fieldofbone", "emeraldjungle", "trakanon",
@@ -177,10 +176,18 @@ def _rule_set(value_sql: str) -> str:
     return f"UPDATE rule_values SET rule_value = {value_sql} WHERE ruleset_id = 1 AND rule_name = '{RULE}';\n"
 
 
+def eligible_zones(era: int | None = None) -> str:
+    # Layer C has already set CurrentExpansion to the requested era (the server record is updated last).
+    limit = ("(SELECT CAST(rule_value AS SIGNED) FROM rule_values WHERE ruleset_id = 1 "
+             "AND rule_name = 'Expansion:CurrentExpansion')") if era is None else str(int(era))
+    return (f"SELECT z.short_name FROM zone z WHERE z.version = 0 AND z.short_name IN ({_LIST}) "
+            f"AND (z.expansion <= {limit} OR z.bypass_expansion_check = 1 OR {limit} = -1)")
+
+
 def apply_sql() -> str:
     return (f"INSERT INTO {ZONES_TABLE} (zone, version, enabled) SELECT z.short_name, 0, 1 FROM zone z "
-            f"WHERE z.version = 0 AND z.short_name IN ({_LIST}) ON DUPLICATE KEY UPDATE enabled = enabled;\n"
-            f"DELETE FROM {ZONES_TABLE} WHERE version <> 0 OR LOWER(zone) NOT IN ({_LIST});\n"
+            f"WHERE z.version = 0 AND z.short_name IN ({eligible_zones()}) ON DUPLICATE KEY UPDATE enabled = enabled;\n"
+            f"DELETE FROM {ZONES_TABLE} WHERE version <> 0 OR LOWER(zone) NOT IN ({eligible_zones()});\n"
             f"INSERT IGNORE INTO rule_values (ruleset_id, rule_name, rule_value, notes) VALUES (1, '{RULE}', 'false', "
             "'Guild banners (parallax banners step; banners.place switch)');\n"
             + _rule_set(f"IF({SWITCH} = 1, 'true', 'false')") + _npc_sql() + _materials_sql() + _material_rules(True))
@@ -203,9 +210,9 @@ def check_sql() -> str:
     spawns = " + ".join(f"(SELECT COUNT(*) FROM spawn2 WHERE id = {npc.spawn} AND spawngroupID = {npc.group})"
                         for npc in NPCS)
     return ("SELECT /* banners-check */ "
-            f"(SELECT COUNT(*) FROM zone z WHERE z.version = 0 AND z.short_name IN ({_LIST}) AND NOT EXISTS "
+            f"(SELECT COUNT(*) FROM zone z WHERE z.version = 0 AND z.short_name IN ({eligible_zones()}) AND NOT EXISTS "
             f"(SELECT 1 FROM {ZONES_TABLE} b WHERE LOWER(b.zone) = LOWER(z.short_name) AND b.version = 0)) + "
-            f"(SELECT COUNT(*) FROM {ZONES_TABLE} WHERE version <> 0 OR LOWER(zone) NOT IN ({_LIST})) + "
+            f"(SELECT COUNT(*) FROM {ZONES_TABLE} WHERE version <> 0 OR LOWER(zone) NOT IN ({eligible_zones()})) + "
             f"(SELECT COUNT(*) FROM rule_values WHERE ruleset_id = 1 AND rule_name = '{RULE}' AND "
             f"rule_value <> IF({SWITCH} = 1, 'true', 'false')) + "
             f"IF({SWITCH} = 1, {4 * len(NPCS)} - (SELECT {_npc_count(True)}), {spawns}) + {_materials_check()} + {_material_rules_check()};\n")

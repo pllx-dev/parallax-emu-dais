@@ -25,14 +25,14 @@ def script(host, name, env=None, secrets=()):
     return done.returncode
 
 
-def seed(host, args, db_password, panel_password, *, source, files, manifest_sha, bundle, build):
+def seed(host, args, db_password, panel_password, *, source, files, manifest_sha, bundle, build, era=None):
     destination = f"{PKG}/template"
     host.run(f"rm -rf {destination} && mkdir -p {destination}")
     for name in files:
         host.put(str(Path(source) / name), f"{destination}/{name}")
     short = getattr(args, "short_name", "") or re.sub(r"[^a-z0-9]+", "-", args.name.lower()).strip("-")
     code = script(host, "template_install.sh", {
-        "EDITION": args.edition, "TEMPLATE": destination, "CHECK_BEFORE_ERA": "1",
+        "EDITION": args.edition, "GUILD_HALL_DEFAULT": "on" if era is not None and era >= 4 else "off", "TEMPLATE": destination, "CHECK_BEFORE_ERA": "1",
         "MANIFEST_SHA256": manifest_sha, "BUNDLE": bundle, "BUNDLE_SHA": build, "DAIS_SHA256": pins.DAIS_SHA256,
         "SERVER_LONG_NAME": args.name, "SERVER_SHORT_NAME": short, "SERVER_ADDRESS": args.ip,
         "SHARED_LOGIN": args.shared_login or "", "DB_PASSWORD": db_password,
@@ -121,7 +121,7 @@ def install_on_host(host, args, db_password, panel_password, *, where):
         host.put(str(CACHE / f"eqemu-{pins.EQEMU_RELEASE}" / "repo" / path), f"{PKG}/artifacts/{name}")
     code = seed(host, args, db_password, panel_password, source=source,
                 files=[template.MANIFEST, *sorted(manifest["files"])], manifest_sha=digest,
-                bundle=args.bundle, build=manifest["build"])
+                bundle=args.bundle, build=manifest["build"], era=args.era)
     if code:
         return code
     code = script(host, "features.sh", {"MODE": args.features})

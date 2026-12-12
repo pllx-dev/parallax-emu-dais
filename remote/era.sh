@@ -455,12 +455,11 @@ if ! bt_restore="$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.boats res
     echo "boats $bt_cmd failed; nothing changed"; exit 2
 fi
 # Guild banners (parallax_eqemu/eradata/banners.py; owner GO 2026-11-28): the zones a banner may be planted in and the
-# rule Guild:BannersEnabled from the banners switch, opt-in (`bin/parallax-eqemu banners --host H allow`); rows and
+# rule Guild:BannersEnabled from the banners switch, under the PoK guild hall; rows and
 # rule removed/false otherwise. Applied after the switch is stored. The engine's parallax_guild_banners is never touched.
 banners_off="$(step_off banners)" || { echo "could not read parallax_steps_on/off; nothing changed"; exit 2; }
-if [ "$banners_off" = 0 ]; then bn_cmd=apply-sql; else bn_cmd=off-sql; fi
-bn_after="$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.banners "$bn_cmd")" \
-    || { echo "banners $bn_cmd failed; nothing changed"; exit 2; }
+bn_on="$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.banners apply-sql)"
+bn_off="$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.banners off-sql)"
 # Mercs A (parallax_eqemu/eradata/mercs_a.py; plan tasks 1.2/1.9): the mercs_a switches written as the engine rules
 # MercsA:SystemOn/HiringPoK/RolePolicy (root dominates; root false while Spells:MaxTotalSlotsNPC < 63) and Tessa in PoK
 # with her script while the step and the root are on; opt-in (`bin/parallax-eqemu mercs-a --host H allow`), all false
@@ -908,10 +907,15 @@ fi
 hott_state="$(mysql -N "$db" -e "SELECT IF(COALESCE(hott, 1) = 1, 'on', 'off') FROM parallax_server WHERE id = 1")"
 log "Target of Target for every character: ${hott_state:-on}"
 if [ "${hott_state:-on}" = off ]; then printf '%s\n' "$hott_off" | apply; else printf '%s\n' "$hott_on" | apply; fi
+# Preserve a previously disabled legacy banner step when upgrading a hall that was already on.
+if [ "$banners_off" != 0 ]; then
+    mysql "$db" -e "UPDATE parallax_server SET banners=0 WHERE id=1 AND guildbank=1 AND banners=1
+        AND EXISTS (SELECT 1 FROM parallax_switch_registry WHERE id='banners' AND kind='step')"
+fi
 if [ -n "${GUILDBANK:-}" ]; then
     log "guild bank switch $GUILDBANK"
     gb_value=0; [ "$GUILDBANK" = on ] && gb_value=1
-    mysql "$db" -e "UPDATE parallax_server SET guildbank = $gb_value WHERE id = 1"
+    mysql "$db" -e "UPDATE parallax_server SET banners = IF($gb_value = 1 AND COALESCE(guildbank,0) = 0, COALESCE(banners,1), banners), guildbank = $gb_value WHERE id = 1"
 fi
 gb_state="$(mysql -N "$db" -e "SELECT IF(COALESCE(guildbank, 0) = 1, 'on', 'off') FROM parallax_server WHERE id = 1")"
 log "guild bank in Plane of Knowledge: ${gb_state:-off}"
@@ -948,11 +952,14 @@ if [ -n "${BANNERS:-}" ]; then
     mysql "$db" -e "UPDATE parallax_server SET banners = $banners_value WHERE id = 1"
 fi
 bn_state=off
-if [ "$banners_off" = 0 ]; then
-    bn_state="$(mysql -N "$db" -e "SELECT IF(COALESCE(banners, 0) = 1, 'on', 'off') FROM parallax_server WHERE id = 1")"
+# Retain existing prepared rows on legacy allowed installs. A new hall needs no separate allow step.
+if [ "$gb_state" = on ] || [ "$banners_off" = 0 ]; then
+    bn_after=$bn_on
+    bn_state="$(mysql -N "$db" -e "SELECT IF(COALESCE(guildbank,0) = 1 AND COALESCE(banners, 0) = 1, 'on', 'off') FROM parallax_server WHERE id = 1")"
     log "guild banners apply (switch $bn_state)"
 else
-    log "guild banners off (not allowed on this server, or undone; \`bin/parallax-eqemu banners --host H allow\` turns it on; needs ToB's guild-banners build)"
+    bn_after=$bn_off
+    log "guild banners off (guild hall off)"
 fi
 printf '%s\n' "$bn_after" | apply
 PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.banners quest --quests "$SERVER_DIR/quests" --state "$bn_state"

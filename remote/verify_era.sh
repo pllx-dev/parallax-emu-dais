@@ -387,14 +387,14 @@ fi
 echo "== guild banners (parallax_guild_banner_zones, rule Guild:BannersEnabled; ToB's guild-banners build)"
 bn_quest="$SERVER_DIR/quests/poknowledge/Herald_Tamsin.lua"
 bn_switch=off
-if [ "$(sql "SELECT COUNT(*) FROM parallax_steps_on WHERE step = 'banners'")" != 1 ] \
-        || [ "$(sql "SELECT COUNT(*) FROM parallax_steps_off WHERE step = 'banners'")" = 1 ]; then
-    echo "NOTE  banners step is not allowed on this server, or undone (\`bin/parallax-eqemu banners --host H allow\` turns it on)"
+if [ "$gb_state" != on ] && { [ "$(sql "SELECT COUNT(*) FROM parallax_steps_on WHERE step = 'banners'")" != 1 ] \
+        || [ "$(sql "SELECT COUNT(*) FROM parallax_steps_off WHERE step = 'banners'")" = 1 ]; }; then
+    echo "NOTE  guild hall and banner placement are off"
     bn_now="$(sql "$(py parallax_eqemu.eradata.banners off-check-sql)")"
     check "banners off: no banner zones, the rule not on, neither NPC (found ${bn_now:-?})" count_is "${bn_now:-}" 0
 else
     bn_now="$(sql "$(py parallax_eqemu.eradata.banners check-sql)")"
-    bn_switch="$(sql "SELECT IF(COALESCE(banners, 0) = 1, 'on', 'off') FROM parallax_server WHERE id = 1")"
+    bn_switch="$(sql "SELECT IF(COALESCE(guildbank,0) = 1 AND COALESCE(banners, 0) = 1, 'on', 'off') FROM parallax_server WHERE id = 1")"
     bn_state="$(sql "$(py parallax_eqemu.eradata.banners status-sql)" | tr '\t' ' ')"
     check "banners: the listed zones in place, the rule as the switch says, both PoK spawns follow the switch (${bn_state:-?}; found ${bn_now:-?})" \
         count_is "${bn_now:-}" 0

@@ -238,6 +238,10 @@ record_template_throne
 mysql "$DB_NAME" -e "UPDATE parallax_server SET pack_version = '$carried', hardening_version = '$carried' WHERE id = 1"
 log "switches: ${SWITCHES_JSON:-the defaults for $EDITION}"
 mysql "$DB_NAME" -e "$switch_sql"
+if [ -z "${SWITCHES_JSON:-}" ] && [ "${GUILD_HALL_DEFAULT:-off}" = on ]; then
+    mysql "$DB_NAME" -e "UPDATE parallax_server SET guildbank=1, banners=1 WHERE id=1;
+        DELETE FROM parallax_switch_registry WHERE id='banners' AND kind='step'"
+fi
 echo installed >> "$STATE_FILE"
 if [ "$NO_SERVICES" = 1 ]; then
     set_launcher_start false
