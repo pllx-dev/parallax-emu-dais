@@ -35,7 +35,11 @@ class GameProbe:
         return self._listener("world", str(server), str(executable), port)
 
     def dais(self, unit, port, executable):
-        return self._listener("dais", unit, port, str(executable))
+        identity = self._read("dais", unit, port, str(executable))
+        if identity is not None and not (isinstance(identity, str) and
+                                         re.fullmatch(r"[1-9]\d*(?::[1-9]\d*){5}", identity)):
+            raise ValueError("invalid service identity")
+        return identity
 
     def zones(self, server, executable, pids):
         values = self._read("zones", str(server), str(executable), pids)
@@ -62,7 +66,7 @@ def main():
     if kind == "dais":
         from parallax_eqemu.hotzones_auth import SystemdDaisListener
         unit, port, executable = args
-        return SystemdDaisListener(unit, port, executable, uid)()
+        return SystemdDaisListener(unit, port, executable, uid).container()
     raise ValueError("unknown probe")
 
 

@@ -58,11 +58,15 @@ def listening_sockets(proc,pid,port):
             match=re.fullmatch(r'socket:\[(\d+)\]',os.readlink(entry))
             if match:owned.add(match[1])
         except FileNotFoundError:continue
+    return sorted(owned & loopback_inodes(proc,port))
+
+
+def loopback_inodes(proc,port):
     listeners=set()
     for line in (Path(proc)/'net/tcp').read_text().splitlines()[1:]:
         fields=line.split();address,number=fields[1].split(':')
         if address in ('0100007F','00000000') and int(number,16)==port and fields[3]=='0A':listeners.add(fields[9])
-    return sorted(owned & listeners)
+    return listeners
 
 
 class WorldListener:

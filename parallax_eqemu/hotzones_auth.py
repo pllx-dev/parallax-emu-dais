@@ -12,7 +12,7 @@ import subprocess
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from parallax_eqemu.hotzones_backend import Refused
-from parallax_eqemu.hotzones_local import listening_sockets
+from parallax_eqemu.hotzones_local import listening_sockets, loopback_inodes
 
 MAX_INPUT = 16384
 MAX_RESPONSE = 65536
@@ -127,6 +127,57 @@ class SystemdDaisListener:
             raise ValueError('invalid Dais service identity')
         self.unit, self.port, self.executable, self.uid = unit, port, Path(executable).resolve(), uid
         self.proc, self.runner = Path(proc), runner
+
+    def _process(self, pid):
+        path = self.proc / str(pid)
+        fields = (path/'stat').read_text().rsplit(')', 1)[1].split()
+        return int(fields[1]), int(fields[2]), int(fields[19])
+
+    def _verify_process(self, pid):
+        path = self.proc / str(pid)
+        uids = [line.split()[1:] for line in (path/'status').read_text().splitlines()
+                if line.startswith('Uid:')]
+        if uids != [[str(self.uid)] * 4] or os.readlink(path/'exe') != str(self.executable):
+            raise ValueError('service identity mismatch')
+
+    def _container_snapshot(self):
+        done = self.runner(['systemctl','show','--property=MainPID','--value',self.unit],
+                           capture_output=True, text=True, check=False, timeout=5)
+        main = int(done.stdout.strip())
+        if done.returncode or main <= 0:
+            return None
+        self._verify_process(main)
+        _, group, start = self._process(main)
+        sockets = loopback_inodes(self.proc, self.port)
+        if len(sockets) != 1 or group <= 0 or start <= 0:
+            return None
+        owners = []
+        for path in self.proc.iterdir():
+            if not path.name.isdecimal():
+                continue
+            pid = int(path.name)
+            try:
+                parent, pgid, tick = self._process(pid)
+            except FileNotFoundError:
+                continue
+            if pid != main and parent != main:
+                continue
+            matched = listening_sockets(self.proc, pid, self.port)
+            if not matched:
+                continue
+            self._verify_process(pid)
+            if pgid != group or tick < start or set(matched) != sockets:
+                return None
+            owners.append(f'{main}:{start}:{group}:{pid}:{tick}:{matched[0]}')
+        return owners[0] if len(owners) == 1 else None
+
+    def container(self):
+        """Pin both supervisor and serving process across the session check."""
+        try:
+            first = self._container_snapshot()
+            return first if first and first == self._container_snapshot() else None
+        except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+            return None
 
     def __call__(self):
         try:
