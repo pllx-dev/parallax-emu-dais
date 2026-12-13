@@ -5,6 +5,7 @@
 # Data (content/era/, the eradata *_data folders and data files) ships as the pinned era pack asset, not as code.
 bin/parallax-emu
 bin/parallax-hotzones
+bin/parallax-switch
 remote/gearup_bis.py
 remote/gearup_charms.sql
 remote/itemscore.py

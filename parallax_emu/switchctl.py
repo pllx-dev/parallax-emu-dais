@@ -119,6 +119,8 @@ def dispatch_table(nodes: list[dict]) -> list[dict]:
         row = {"id": node["id"], "label": node.get("label", ""), "status": "none", "kind": "", "restart": False, "reason": ""}
         if node["kind"] == "part":
             row.update(status="part", reason=f"follows its parent {node['parent']}")
+        elif node["id"] == "events" or node["parent"] == "events":
+            row.update(status="own-page", reason="changed on the Events calendar")
         elif _column(node["state_source"]) == "hotzones":
             row.update(status="own-page", reason="changed on the Hot zones page")
         else:
@@ -221,6 +223,9 @@ def _execute(found: Plan) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments[:1] == ["--calendar"]:
+        from parallax_emu.calendar_host import main as calendar_main
+        return calendar_main(arguments)
     if "--hotzones" in arguments:
         at = arguments.index("--hotzones")
         if at + 1 >= len(arguments) or arguments[at + 1] not in ("read", "preview", "confirm"):
@@ -259,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
         if login:
             policy["shared_login"] = login
         from parallax_eqemu.hotzones_command import capability_status
-        policy["capabilities"] = {"hotzones_manual": capability_status()}
+        policy["capabilities"] = {"hotzones_manual": capability_status(), "events_calendar": True}
         print(json.dumps(policy) if args.json else
               f"content buttons {'on' if policy['buttons'] else 'UNREADABLE' if unreadable else 'off'}; kinds "
               f"{', '.join(policy['kinds'])}; players online {policy['players_online']}")

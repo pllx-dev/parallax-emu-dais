@@ -95,6 +95,14 @@ def validate(argv, stdin: str = "") -> tuple[list[str], bool, str]:
     if not isinstance(stdin, str):
         raise Refused("bad request")
     head = argv[0]
+    if head == "--calendar":
+        if argv in (["--calendar", "tick", "--json"], ["--calendar", "read", "--json"]) and not stdin:
+            return argv, argv[1] == "tick", ""
+        if (len(argv) == 5 and argv[1] in ("preview", "confirm") and argv[2] == "--who"
+                and re.fullmatch("dais-user-[1-9][0-9]{0,9}", argv[3]) and argv[4] == "--json"
+                and 0 < len(stdin.encode()) <= 4096):
+            return argv, argv[1] == "confirm", stdin
+        raise Refused("invalid calendar request")
     if head == "--hotzones":
         return _hotzones(argv, stdin)
     if stdin:

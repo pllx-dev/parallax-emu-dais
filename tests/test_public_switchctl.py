@@ -34,7 +34,8 @@ class Table(unittest.TestCase):
         self.assertEqual(TABLE["extras.hotzones"]["status"], "own-page")
         self.assertEqual(TABLE["ldon.agents"]["status"], "part")
         self.assertEqual(TABLE["banners"]["status"], "part")
-        self.assertEqual(TABLE["events.halloween"]["status"], "none")   # no event scheduler in the public set yet
+        self.assertEqual(TABLE["events.halloween"]["status"], "own-page")
+        self.assertNotIn("events.brewday", TABLE)
         self.assertEqual(TABLE["mercs_a"]["status"], "none")             # a step row: no Dais button
 
     def test_every_button_agrees_with_the_frozen_private_table(self):
