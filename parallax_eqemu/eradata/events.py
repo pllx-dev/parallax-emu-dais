@@ -1,7 +1,7 @@
 """Holiday events, each behind its own switch and on/off by date (owner 2026-11-14, Q5/Q6; plan
 docs/superpowers/plans/2026-11-14-events-and-ornament-switches-plan.md section 1).
 
-An every-run era step plus a daily timer:
+An era step plus the Dais calendar:
 - The calendar `parallax_events` holds one row per event: content flag, window (MM-DD to MM-DD; it may wrap the year
   end) and mode (auto = inside the window, on, off). Defaults are inserted once; `events set` changes them (the Dais calls
   the same CLI), and later runs keep the changes.
@@ -12,11 +12,12 @@ An every-run era step plus a daily timer:
   EQEmu loads them.
 - `content_flags.enabled` follows the calendar (flags_sql). The value before the step first wrote it is kept in
   parallax_events_originals; every change is logged in parallax_events_log; a Dais hand edit of a flag wins.
-- The timer (remote/events_tick.sh) runs tick_sql daily: the flags, then the zones of the events that changed, which
-  the script repops through world's console (`api reload 6` = content flags everywhere, then `reloadzonequests <zone>`,
+- The Dais requests the guarded flag update daily. For events that changed,
+  the helper repops through world's console (`api reload 6` = content flags everywhere, then `reloadzonequests <zone>`,
   which repops while HotReload:QuestsRepopWithReload is on).
 """
 
+from datetime import date
 import json
 import os
 import re
@@ -43,12 +44,7 @@ class Event:
 
 DEFAULT_CALENDAR = (Event("halloween", "peq_halloween", "10-15", "11-07"),
                     Event("frostfell", "frostfell", "12-01", "01-06"),
-                    Event("anniversary", "eq_anniversary", "03-16", "04-15"),
-                    Event("bristlebane", "parallax_bristlebane", "03-25", "04-07", "off"),
-                    Event("erollisi", "parallax_erollisi", "02-04", "02-17", "off"),
-                    Event("brewday", "parallax_brewday", "03-23", "04-05", "off"),
-                    Event("feast", "parallax_feast", "11-11", "11-29", "off"),
-                    Event("newyear", "parallax_newyear", "12-26", "01-21", "off"))
+                    Event("anniversary", "eq_anniversary", "03-16", "04-15"))
 
 # tables an event's rows may hold, parents first, with their key columns (deletes run in reverse)
 ROW_KEYS = {"items": ("id",), "npc_types": ("id",), "loottable": ("id",),
@@ -106,21 +102,33 @@ def settings_json() -> str:
                         "high": s.high, "text": s.text} for (event, name), s in SETTINGS.items()], indent=1) + "\n"
 
 
+def valid_day(value):
+    if not isinstance(value, str) or not _MD.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat('2000-' + value)
+        return True
+    except ValueError:
+        return False
+
+
 def in_window(today: str, start: str, end: str) -> bool:
     """MM-DD strings; a window whose start is after its end wraps the year end."""
     return start <= today <= end if start <= end else (today >= start or today <= end)
 
 
-def window_sql(alias: str = "e") -> str:
+def window_sql(alias: str = "e", day=None) -> str:
     from parallax_eqemu.timezone import calendar_day_sql
-    today = calendar_day_sql(os.environ.get("PARALLAX_TIME_ZONE") or None)
+    if day not in (None, '@calendar_day'):
+        raise ValueError('invalid calendar clock')
+    today = day or calendar_day_sql(os.environ.get("PARALLAX_TIME_ZONE") or None)
     return (f"(({alias}.start_md <= {alias}.end_md AND {today} BETWEEN {alias}.start_md AND {alias}.end_md) OR "
             f"({alias}.start_md > {alias}.end_md AND ({today} >= {alias}.start_md OR {today} <= {alias}.end_md)))")
 
 
-def state_sql(alias: str = "e") -> str:
+def state_sql(alias: str = "e", day=None) -> str:
     """1 when the event should be on now."""
-    return f"IF({alias}.mode = 'on' OR ({alias}.mode = 'auto' AND {window_sql(alias)}), 1, 0)"
+    return f"IF({alias}.mode = 'on' OR ({alias}.mode = 'auto' AND {window_sql(alias, day)}), 1, 0)"
 
 
 def load(directory: str = DATA_DIR) -> dict:
@@ -188,22 +196,22 @@ _FLAG_GUARD = handedits.guard("content_flags", ("id",), "enabled", "f")
 
 
 def calendar_scope_sql(alias="e") -> str:
-    names = ", ".join(sqlsafe.value(e.name) for e in DEFAULT_CALENDAR[:3])
-    owner = f"IF({alias}.name IN ({names}), 'events', 'openworld_holidays')"
-    return (f"EXISTS(SELECT 1 FROM parallax_steps_on own WHERE own.step={owner}) AND "
-            f"NOT EXISTS(SELECT 1 FROM parallax_steps_off off WHERE off.step={owner})")
+    pairs = ", ".join(f"('{e.name}', '{e.flag}')" for e in DEFAULT_CALENDAR)
+    return (f"({alias}.name,{alias}.flag) IN ({pairs}) AND "
+            "EXISTS(SELECT 1 FROM parallax_steps_on own WHERE own.step='events') AND "
+            "NOT EXISTS(SELECT 1 FROM parallax_steps_off off WHERE off.step='events')")
 
 
-def flags_sql() -> str:
+def flags_sql(day=None) -> str:
     """content_flags.enabled from the calendar: the value before the step is kept once; each change is logged."""
     return "\n".join([
         "INSERT IGNORE INTO parallax_events_originals (flag_name, original) SELECT f.flag_name, f.enabled "
         f"FROM content_flags f JOIN parallax_events e ON e.flag = f.flag_name WHERE {calendar_scope_sql()};",
-        f"INSERT INTO parallax_events_log (at, name, flag, enabled, why) SELECT NOW(), e.name, e.flag, {state_sql()}, "
+        f"INSERT INTO parallax_events_log (at, name, flag, enabled, why) SELECT NOW(), e.name, e.flag, {state_sql(day=day)}, "
         f"CONCAT(e.mode, ' ', e.start_md, '..', e.end_md) FROM parallax_events e JOIN content_flags f ON "
-        f"f.flag_name = e.flag WHERE f.enabled <> {state_sql()} AND {calendar_scope_sql()}{_FLAG_GUARD};",
-        f"UPDATE content_flags f JOIN parallax_events e ON e.flag = f.flag_name SET f.enabled = {state_sql()} "
-        f"WHERE f.enabled <> {state_sql()} AND {calendar_scope_sql()}{_FLAG_GUARD};",
+        f"f.flag_name = e.flag WHERE f.enabled <> {state_sql(day=day)} AND {calendar_scope_sql()}{_FLAG_GUARD};",
+        f"UPDATE content_flags f JOIN parallax_events e ON e.flag = f.flag_name SET f.enabled = {state_sql(day=day)} "
+        f"WHERE f.enabled <> {state_sql(day=day)} AND {calendar_scope_sql()}{_FLAG_GUARD};",
     ]) + "\n"
 
 
@@ -239,7 +247,7 @@ def restore_sql() -> str:
     return ""
 
 
-def check_sql(data: dict) -> str:
+def check_sql(data: dict, *, rows_only=False) -> str:
     """One count of problems (must be 0): the key list not loaded, a vanilla row whose key is not in ours, or a flag
     that is not the calendar's (a hand-edited flag is in place by definition)."""
     total = sum(len(tables[t]["rows"]) for tables in data.values() for t in tables if t in ROW_KEYS)
@@ -248,6 +256,8 @@ def check_sql(data: dict) -> str:
         match = " AND ".join(f"x.`{column}` = k.{key}" for column, key in zip(columns, KEYS))
         parts.append(f"(SELECT COUNT(*) FROM parallax_events_keys k WHERE k.table_name = '{table}' AND NOT EXISTS "
                      f"(SELECT 1 FROM {table} x WHERE {match}))")
+    if rows_only:
+        return "SELECT JSON_ARRAY(" + " + ".join(parts) + ");"
     edited = handedits.edited("content_flags", ("id",), "enabled", "f")
     parts.append(f"(SELECT COUNT(*) FROM parallax_events e LEFT JOIN content_flags f ON f.flag_name = e.flag "
                  f"WHERE e.name IN ('halloween', 'frostfell', 'anniversary') AND (f.id IS NULL OR (f.enabled <> {state_sql()} AND NOT {edited})))")
@@ -257,7 +267,7 @@ def check_sql(data: dict) -> str:
 def status_sql() -> str:
     """Read-only: name, flag, mode, window, enabled now, should be on."""
     return ("SELECT /* events-status */ e.name, e.flag, e.mode, CONCAT(e.start_md, '..', e.end_md), COALESCE(f.enabled, 'missing'), "
-            f"{state_sql()} FROM parallax_events e LEFT JOIN content_flags f ON f.flag_name = e.flag ORDER BY e.name;\n")
+            f"{state_sql()} FROM parallax_events e LEFT JOIN content_flags f ON f.flag_name = e.flag WHERE {calendar_scope_sql()} ORDER BY e.name;\n")
 
 
 def tick_sql() -> str:
@@ -317,7 +327,7 @@ def set_sql(spec: str) -> str:
         field, _, value = word.partition("=")
         if field == "mode" and value in MODES:
             sets.append(f"mode = '{value}'")
-        elif field in ("from", "to") and _MD.match(value):
+        elif field in ("from", "to") and valid_day(value):
             sets.append(f"{'start_md' if field == 'from' else 'end_md'} = '{value}'")
         elif field in ("mode", "from", "to"):
             raise ValueError(f"bad setting {word!r} (mode=auto|on|off, from=MM-DD, to=MM-DD)")

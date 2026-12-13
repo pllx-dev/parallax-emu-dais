@@ -51,7 +51,9 @@ def load(path: str = DATA) -> list[dict]:
         block = json.load(handle)
     if block.get("format") != FORMAT:
         raise ValueError(f"{path}: format {block.get('format')}, not {FORMAT}")
-    nodes = block["nodes"]
+    # Public projection also applies to an older installed registry.
+    nodes = [n for n in block["nodes"] if n["id"] != "openworld_holidays"
+             and n["parent"] != "openworld_holidays"]
     validate(nodes)
     return nodes
 
