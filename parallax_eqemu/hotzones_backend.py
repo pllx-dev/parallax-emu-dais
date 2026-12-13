@@ -322,13 +322,21 @@ class Controller:
                 if not isinstance(operation, str) or not operation:
                     raise ValueError('operation receipt was not persisted')
                 result = self.provider.apply(operation, request)
-                context = self.provider.snapshot()
-                if result not in ('applying', 'applied'):
+                if result == 'applying':
+                    # stage() committed revision + 1 under the lease. The worker
+                    # cannot observe it until we release that lease. Never use a
+                    # pre-change sample as evidence or wait for a second census.
+                    context = {'read': {'revision': plan['revision'] + 1, 'effective': {
+                        'state': 'applying', 'zone_ids': [], 'bonus_percent': None,
+                        'observed_at_utc': None, 'observation_source': None}}}
+                elif result == 'applied':
+                    context = self.provider.snapshot()
+                else:
                     raise ValueError('invalid application state')
                 if result == 'applied' and not self._observed_applied(request, context, started):
                     raise ValueError('actual engine observation does not establish success')
                 reply = self._reply(request, result, None, operation, context,
-                    'Waiting for native engine observation.' if result == 'applying' else 'Engine observation confirms the requested state.')
+                    'Applying hot zones. Engine observation can take several minutes.' if result == 'applying' else 'Engine observation confirms the requested state.')
             except Refused as error:
                 reply = self._reply(request, 'refused', error.code, operation, context,
                                     'Request refused; refresh the preview before retrying.')

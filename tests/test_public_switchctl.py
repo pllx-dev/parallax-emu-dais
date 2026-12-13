@@ -127,6 +127,29 @@ class Flow(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.run_main(argv)
 
+    def test_hot_zone_confirm_reports_staged_revision_without_another_probe(self):
+        from parallax_eqemu import hotzones_command as command
+        provider = mock.MagicMock()
+        provider.authorize.return_value = None
+        provider.snapshot.side_effect = [{"read": {"revision": 7}}]
+        provider.begin.return_value = "public-op"
+        provider.apply.return_value = "applying"
+        controller = command.Controller(provider, mock.Mock())
+        output = io.StringIO()
+        with mock.patch.object(command.os, "geteuid", return_value=0), \
+                mock.patch.object(command.binding, "load"), mock.patch.object(command, "compose") as compose, \
+                mock.patch("parallax_eqemu.hotzones_backend.preview", return_value={"revision": 7}), \
+                contextlib.redirect_stdout(output):
+            compose.return_value.controller = controller
+            code = switchctl.main(["--hotzones", "confirm", "--enabled", "on", "--zones", "58",
+                                   "--bonus-percent", "75", "--confirm", "a" * 16, "--json"])
+        reply = json.loads(output.getvalue())
+        self.assertEqual((code, reply["result"], reply["revision"], reply["operation_id"]),
+                         (0, "applying", 8, "public-op"))
+        self.assertEqual(reply["effective"]["state"], "applying")
+        self.assertIsNone(reply["effective"]["observed_at_utc"])
+        provider.finish.assert_called_once_with(reply)
+
     def test_hot_zones_go_to_the_hot_zones_command(self):
         with mock.patch("parallax_eqemu.hotzones_command.main", return_value=0) as hz:
             self.assertEqual(switchctl.main(["--hotzones", "read", "--json"]), 0)

@@ -47,6 +47,8 @@ def project(*,desired,runtime,zones,flags,era,observed,foreign,now,native_confli
               and (numbers or wanted) and bonus==request['bonus_percent']):
             state='active'
         elif not request['enabled'] and not numbers and runtime['phase']=='off':state='off'
+    if runtime['phase'] in ('queued', 'rule_reload_pending'):
+        state='applying'
     if native_conflict or any(row['conflict'] for row in foreign):state='conflict'
     elif runtime['phase']=='failed':state='failed'
     result=dict(format=1,capability='hotzones_manual',enabled=request['enabled'],mode='manual',era=era,revision=desired['revision'],
