@@ -64,6 +64,8 @@ def install(config_path,config,systemd,repository,*,owner_uid=0):
     repository.bootstrap(config['install_id'])
     if repository.runtime()['install_id']!=config['install_id']:raise ValueError('wrong database install identity')
     state=_private(state,owner_uid,create=True);observer._atomic_write(state/LEDGER,json.dumps(record,sort_keys=True).encode())
+    from parallax_eqemu.hotzones_teek import quests
+    quests(config['server_dir'])
     observer.install(config['server_dir'],state,config['install_id'])
     for name,data in targets.items():
         path=Path(name)

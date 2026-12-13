@@ -611,6 +611,7 @@ else
         echo "NOTE  switch registry differs from the package (the next era run reloads it; found ${sr_now:-?})"
     fi
 fi
+check "Franklin Teek in PoK matches the hotzones switch" py parallax_eqemu.hotzones_teek verify --database "$DB" --server "$SERVER_DIR"
 echo "== saved spawns"
 check "zone state saving off (saved spawns would skip the era filter)" \
     test "$(sql "select rule_value from rule_values where ruleset_id=1 and rule_name='Zone:StateSavingOnShutdown'")" = "false"

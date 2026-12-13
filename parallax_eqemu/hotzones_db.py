@@ -96,9 +96,16 @@ class Repository:
 
     def bootstrap(self,install_id=None):
         if install_id is not None and (not isinstance(install_id,str) or re.fullmatch('[0-9a-f]{32}',install_id) is None):raise ValueError('invalid install identity')
-        self.sql.raw(SCHEMA)
+        from parallax_eqemu.hotzones_teek import SCHEMA as player_schema
+        self.sql.raw(SCHEMA + player_schema)
         self.sql.execute('INSERT IGNORE INTO parallax_hotzones_config (id,zone_ids) VALUES (1,?)',('[]',))
         self.sql.execute('INSERT IGNORE INTO parallax_hotzones_runtime (id,install_id) VALUES (1,?)',(install_id or secrets.token_hex(16),))
+
+    def publish_bulletin(self, state, now):
+        from parallax_eqemu.hotzones_projection import read_projection
+        from parallax_eqemu.hotzones_teek import publish, reconcile_spawn
+        reconcile_spawn(self.sql)
+        publish(self.sql, read_projection(state, now), now)
 
     def desired(self):
         rows = self.sql.execute("SELECT JSON_OBJECT('enabled',s.hotzones,'mode',c.mode,'zone_ids',JSON_EXTRACT(c.zone_ids,'$'),'bonus_percent',c.bonus_percent,'revision',c.revision) FROM parallax_hotzones_config c JOIN parallax_server s ON s.id=c.id WHERE c.id=1")

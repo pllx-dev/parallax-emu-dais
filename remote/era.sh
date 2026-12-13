@@ -1062,6 +1062,7 @@ log "category switches for re-added merchant rows (spellvendors, berserkerkit)"
 printf '%s\n' "$late_switch_sql" | apply
 log "switch registry"
 printf '%s\n' "$sr_sql" | apply
+PYTHONPATH="$PKG" python3 -m parallax_eqemu.hotzones_teek apply --database "$db" --server "$SERVER_DIR"
 # Refresh an explicitly installed read-only probe after all other quest owners.
 PYTHONPATH="$PKG" python3 -m parallax_eqemu.hotzones_era apply --server-dir "$SERVER_DIR" --database "$db"
 if [ "$edition" = parallax-ldon ]; then
