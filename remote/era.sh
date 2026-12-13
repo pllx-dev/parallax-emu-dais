@@ -337,6 +337,17 @@ events_quests() {
 # `bin/parallax-eqemu events --host H allow` put it in parallax_steps_on, and not while undone (parallax_steps_off).
 events_off="$(mysql -N "$db" -e "SELECT (SELECT COUNT(*) FROM parallax_steps_on WHERE step = 'events') = 0 OR (SELECT COUNT(*) FROM parallax_steps_off WHERE step = 'events') > 0")" \
     || { echo "could not read parallax_steps_on/off; nothing changed"; exit 2; }
+case "${CALENDAR_STEP:-}" in
+    on) events_off=0 ;;
+    off)
+        events_off=1
+        held_sql="$(events held-sql)" || exit 2
+        held="$(mysql -N "$db" -e "$held_sql")" || exit 2
+        [ -z "$held" ] || { echo "Holiday items are still held"; exit 2; }
+        ev_undo="$(events undo-sql)" || exit 2 ;;
+    "") ;;
+    *) exit 2 ;;
+esac
 ev_apply=""
 if [ "$events_off" = 0 ]; then
     ev_error="$(mktemp)"
@@ -346,34 +357,6 @@ if [ "$events_off" = 0 ]; then
         exit 2
     fi
     rm -f "$ev_error"
-fi
-# Parked custom holidays have their own explicit opt-in, independently of events.
-openworld_holidays() { PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.openworld_holidays "$@"; }
-holidays_quests() {
-    openworld_holidays quests "$1" --quests "$SERVER_DIR/quests" \
-        --backup "$SERVER_DIR/parallax-backups/openworld-holidays" \
-        --legacy-backup "$SERVER_DIR/parallax-backups/events-quests"
-}
-holidays_off="$(mysql -N "$db" -e "SELECT NOT EXISTS(SELECT 1 FROM parallax_steps_on WHERE step='openworld_holidays') OR EXISTS(SELECT 1 FROM parallax_steps_off WHERE step='openworld_holidays')")" \
-    || { echo "could not read holiday opt-in; nothing changed"; exit 2; }
-holidays_apply="" holidays_undo="" holidays_cleanup=0
-if [ "$holidays_off" = 0 ]; then
-    holidays_apply="$(openworld_holidays apply-sql)" || exit 2
-else
-    holidays_cleanup="$(mysql -N "$db" -e "$(openworld_holidays installed-sql)")" \
-        || { echo "could not read holiday installation evidence; nothing changed"; exit 2; }
-    case "$holidays_cleanup" in
-        0) ;;  # Never installed: no cleanup stream, files or steps_off mark.
-        1)
-            holiday_held="$(mysql -N "$db" -e "$(openworld_holidays held-sql)")" \
-                || { echo "could not check held holiday items; nothing changed"; exit 2; }
-            if [ -n "$holiday_held" ]; then
-                echo "refusing holiday cleanup: an owned holiday item is held; nothing changed"
-                exit 2
-            fi
-            holidays_undo="$(openworld_holidays undo-sql)" || exit 2 ;;
-        *) echo "invalid holiday installation evidence; nothing changed"; exit 2 ;;
-    esac
 fi
 # Revamps (parallax_eqemu/eradata/revamps.py, revamps_quests.py; owner 2026-11-15, option 1): the 2003 LDoN versions of
 # citymist, droga, nurga, sirens and griegsend, vanilla's version-1 rows added once; version-0 zone rows at the zones'
@@ -653,7 +636,25 @@ log "somleftovers quest precheck"
 PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.somleftovers_quests precheck \
     --quests "$SERVER_DIR/quests" --backup "$SERVER_DIR/parallax-backups/somleftovers-quests" --database "$db"
 
+if [ -n "${CALENDAR_STEP:-}" ]; then
+    calendar_sql="$(PYTHONPATH="$PKG" python3 -c 'import json,os
+from parallax_emu.calendar_host import save_sql
+print(save_sql(json.loads(os.environ["CALENDAR_VALUES"])))')" || exit 2
+    [ "$(players_online_now)" = 0 ] || exit 3
+    echo CALENDAR_ENTER_STOP
+fi
 [ "${ERA_NO_LAUNCHER:-0}" = 1 ] || launcher_stop
+if [ -n "${CALENDAR_STEP:-}" ]; then
+    echo "$calendar_sql" | apply
+fi
+case "${CALENDAR_STEP:-}" in
+    on) echo "DELETE FROM parallax_steps_off WHERE step='events'; INSERT IGNORE INTO parallax_steps_on(step) VALUES('events');" | apply ;;
+    off)
+        held="$(mysql -N "$db" -e "$held_sql")" || exit 1
+        [ -z "$held" ] || exit 1
+        echo "$ev_undo" | apply
+        events_quests restore ;;
+esac
 if [ -n "$PARALLAX_TIME_ZONE" ] && [ "${ERA_NO_LAUNCHER:-0}" != 1 ]; then
     log "time zone apply"
     if ! PYTHONPATH="$PKG" python3 -m parallax_eqemu.timezone apply --database "$db" --server-dir "$SERVER_DIR"; then
@@ -1068,19 +1069,6 @@ if [ "$ornaments_off" = 0 ]; then
     printf '%s\n' "$or_apply" | apply
     epic="$(mysql -N "$db" -e "SELECT IF(COALESCE((SELECT state FROM parallax_ornament_switches WHERE name = 'epic_ornaments'), 0) = 1, 'on', 'off')")"
     ornaments quest --quests "$SERVER_DIR/quests" --state "${epic:-off}"
-fi
-# Migrate only the exact legacy owned manifest before events refreshes its ledger.
-if [ "$holidays_off" = 0 ]; then
-    log "openworld holidays apply (explicit opt-in)"
-    printf '%s\n' "$holidays_apply" | apply
-    holidays_quests apply
-elif [ "$holidays_cleanup" = 1 ]; then
-    # All refusal checks happened before launcher_stop; only exact owned legacy content is removed.
-    printf '%s\n' "$holidays_undo" | apply
-    holidays_quests restore
-    log "openworld holidays off (separate opt-in; owned installation cleaned)"
-else
-    log "openworld holidays off (separate opt-in)"
 fi
 # events before stacks: the items it adds are raised by the stacks step like any other
 if [ "$events_off" = 0 ]; then

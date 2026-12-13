@@ -51,6 +51,9 @@ mysqldump --single-transaction --routines --triggers "$db" | zstd -q "-$zstd_lev
 float_fix_make "$db" "$dir/database.sql.zst" "$dir/database.floatfix.sql.zst" 2>&1 || incomplete "the float fix"
 echo "$db" > "$dir/database.name"
 files=(quests maps eqemu_config.json)
+if [ "${CALENDAR_BACKUP:-0}" = 1 ]; then
+    [ ! -d "$SERVER_DIR/parallax-backups/events-quests" ] || files+=(parallax-backups/events-quests)
+fi
 [ -f "$SERVER_DIR/login.json" ] && files+=(login.json)
 tar -C "$SERVER_DIR" -cf - "${files[@]}" | zstd -q "-$zstd_level" "-T$zstd_threads" -o "$dir/files.tar.zst" || incomplete "the files tar"
 printf '%s\n' "database.sql.zst is mysqldump (FLOAT columns rounded to 6 significant digits);" \

@@ -21,6 +21,9 @@ db="$(cat "$BACKUP_DIR/database.name")"
 mysql -e "DROP DATABASE IF EXISTS \`$db\`; CREATE DATABASE \`$db\`"
 zstd -dc "$dump" | mysql "$db"
 float_fix_apply "$db" "$dump" "$fix"
+if [ "${CALENDAR_BACKUP:-0}" = 1 ]; then
+    rm -rf "$SERVER_DIR/parallax-backups/events-quests"
+fi
 rm -rf "$SERVER_DIR/quests" "$SERVER_DIR/maps"
 zstd -dc "$BACKUP_DIR/files.tar.zst" | tar -xf - -C "$SERVER_DIR"
 chown -R "$SERVER_USER:$SERVER_USER" "$SERVER_DIR/quests" "$SERVER_DIR/maps" "$CONFIG"
