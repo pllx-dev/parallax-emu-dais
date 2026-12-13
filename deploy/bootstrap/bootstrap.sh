@@ -38,6 +38,10 @@ bootstrap.sh [--dry-run] --profile vps-docker --era 0-6 --hostname NAME
              [--bind-ip IPV4] [--advertise-address HOST] [--docker-versions FILE]
              [--mesh none|tailscale|cloudflare] [--tunnel off|cloudflared]
              [--portal-hostname NAME]
+             [--shared-login IPV4 --shared-login-registered yes]
+
+Use a private or tailnet address only after the login administrator registers
+this world. Omit both flags to reuse saved settings or start with local login.
 bootstrap.sh [--dry-run] --uninstall
 bootstrap.sh [--dry-run] --hardening audit|stage|confirm|rollback
 
@@ -57,9 +61,15 @@ parse_args() {
             --help|-h) usage; exit ;;
             --dry-run) dry_run=yes ;;
             --uninstall) uninstall=yes ;;
-            --profile|--era|--hostname|--display-name|--timezone|--bind-ip|--advertise-address|--docker-versions|--hardening|--mesh|--tunnel|--portal-hostname)
+            --shared-login|--shared-login-registered|--profile|--era|--hostname|--display-name|--timezone|--bind-ip|--advertise-address|--docker-versions|--hardening|--mesh|--tunnel|--portal-hostname)
                 [[ -n ${2:-} && $2 != --* ]] || die "$1 needs a value"
                 case $1 in
+                    --shared-login)
+                        [[ -z $shared_login ]] || die "Duplicate --shared-login"
+                        shared_login=$2 ;;
+                    --shared-login-registered)
+                        [[ -z $shared_registered ]] || die "Duplicate --shared-login-registered"
+                        shared_registered=$2 ;;
                     --profile) profile_name=$2 ;;
                     --era) era=$2 ;;
                     --hostname) hostname=$2 ;;
@@ -97,7 +107,19 @@ valid_host() {
     done
 }
 
+check_login_pair() {
+    [[ -n $1 || -n $2 ]] || return 0
+    [[ $2 == yes ]] || die "Shared login requires --shared-login-registered yes"
+    local octet='(0|[1-9][0-9]{0,2})'
+    [[ $1 =~ ^$octet\.$octet\.$octet\.$octet$ ]] || die "Invalid shared login IPv4 address"
+    local a=${BASH_REMATCH[1]} b=${BASH_REMATCH[2]} c=${BASH_REMATCH[3]} d=${BASH_REMATCH[4]}
+    (( b <= 255 && c <= 255 && d <= 255 &&
+        (a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) ||
+         (a == 100 && b >= 64 && b <= 127)) )) || die "Shared login requires a private or tailnet IPv4 address"
+}
+
 collect_answers() {
+    if [[ ! -f $state_dir/answers.env ]]; then check_login_pair "$shared_login" "$shared_registered"; fi
     if [[ -t 0 && -z $profile_name && -z $era && -z $hostname ]]; then
         say "Supported profile: VPS on Docker. Provider-managed host networking is retained."
         ask profile_name "Profile" vps-docker
@@ -349,6 +371,9 @@ render_answers() {
     printf '%s=%s\n' PARALLAX_SERVER_NAME "$display_name" PARALLAX_SHORT_NAME "${hostname%%.*}" \
         PARALLAX_EDITION parallax-ldon PARALLAX_ERA "$era" PARALLAX_TZ "$timezone" \
         PARALLAX_BIND_IP "$bind_ip" PARALLAX_PUBLIC_GAME off PARALLAX_ADVERTISE_ADDRESS "$advertise"
+    if [[ -n $shared_login ]]; then
+        printf '%s=%s\n' PARALLAX_SHARED_LOGIN "$shared_login" PARALLAX_SHARED_LOGIN_REGISTERED "$shared_registered"
+    fi
     # Only choices that differ from the profile's defaults, so earlier installs resume with the same answers.
     if [[ $mesh != none ]]; then printf '%s=%s\n' PARALLAX_MESH "$mesh"; fi
     if [[ $tunnel != off ]]; then printf '%s=%s\n' PARALLAX_TUNNEL "$tunnel"; fi
@@ -376,7 +401,23 @@ lock_state() {
 }
 
 check_saved_answers() {
-    local saved
+    local saved line address='' registered=''
+    # Read as data. Permit the two optional lines anywhere, exactly once as a pair.
+    while IFS= read -r line || [[ -n $line ]]; do
+        case $line in
+            PARALLAX_SHARED_LOGIN=*)
+                [[ -z $address && -n ${line#*=} ]] || die "Duplicate or empty shared login"
+                address=${line#*=} ;;
+            PARALLAX_SHARED_LOGIN_REGISTERED=*)
+                [[ -z $registered && -n ${line#*=} ]] || die "Duplicate or empty registration"
+                registered=${line#*=} ;;
+        esac
+    done < "$state_dir/answers.env"
+    check_login_pair "$address" "$registered"
+    [[ ( -z $shared_login || $shared_login == "$address" ) &&
+       ( -z $shared_registered || $shared_registered == "$registered" ) ]] ||
+        die "Existing answers differ for shared login"
+    local shared_login='' shared_registered=''
     # The profile defaults this optional answer to loopback; the operator may set the --bind-ip (mesh) address,
     # which the profile uses only once the Dais has an admin.
     saved=$(awk -F= -v bind="$bind_ip" '
@@ -384,6 +425,7 @@ check_saved_answers() {
             if (($0 != "PARALLAX_DAIS_BIND_IP=127.0.0.1" && $0 != "PARALLAX_DAIS_BIND_IP=" bind) || seen++) exit 1
             next
         }
+        /^PARALLAX_SHARED_LOGIN(_REGISTERED)?=/ {next}
         {print}
     ' "$state_dir/answers.env") ||
         die "PARALLAX_DAIS_BIND_IP must be 127.0.0.1 (or the --bind-ip address) and appear at most once"
@@ -397,6 +439,7 @@ prepare_answers() {
         check_saved_answers
         return
     fi
+    check_login_pair "$shared_login" "$shared_registered"
     temporary=$(mktemp "$state_dir/.answers.XXXXXX")
     render_answers > "$temporary"
     chmod 0644 "$temporary"
@@ -580,6 +623,7 @@ start_profile() {
 }
 
 main() {
+    local shared_login='' shared_registered=''
     local profile_name='' era='' hostname='' display_name='' timezone='' bind_ip='' advertise=''
     local dry_run=no uninstall=no hardening='' mesh='' tunnel='' portal_hostname='' log_file='' docker_versions='' lock_fd
     local -a pins=()
@@ -588,7 +632,7 @@ main() {
     parse_args "$@"
     [[ -z $hardening || $uninstall == no ]] || die "Choose either hardening or uninstall"
     if [[ -n $hardening || $uninstall == yes ]]; then
-        [[ -z $profile_name$era$hostname$display_name$timezone$bind_ip$advertise$docker_versions ]] ||
+        [[ -z $profile_name$era$hostname$display_name$timezone$bind_ip$advertise$docker_versions$shared_login$shared_registered ]] ||
             die "Install answers cannot be combined with hardening or uninstall"
     fi
     if [[ -n $hardening ]]; then
