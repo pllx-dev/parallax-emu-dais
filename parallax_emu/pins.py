@@ -2,11 +2,11 @@
 use. The private installer's settings star-import this module, so each pin has exactly one copy."""
 
 # The Dais, the control panel every Parallax server runs in place of Spire.
-DAIS_VERSION = "017abca8"   # Dais 1.0.5
+DAIS_VERSION = "e3a32e5b"   # Dais 1.0.7
 DAIS_CHANNEL_URL = "https://github.com/pllx-dev/dais-public/releases/download"
-DAIS_RELEASE = "dais-v1.0.5"
-DAIS_ASSET = "dais-1.0.5-linux-amd64"
-DAIS_SHA256 = "d8734a3c99ea94343e6df0d6fc6d30ad01acd11d138d8d4679326c90eb9b5d81"
+DAIS_RELEASE = "dais-v1.0.7"
+DAIS_ASSET = "dais-1.0.7-linux-amd64"
+DAIS_SHA256 = "66c98333b000fb99ebcece89bd3323fd669d4d49a71468b48cc93fdd2bbd9b9d"
 PERL_RELEASE = "vendor-eqemu-perl-5.32.1"
 PERL_ASSET = "eqemu-perl-5.32.1-ubuntu24.04-x64.tar.gz"
 PERL_SHA256 = "5de8dd6c0fe04caf429bfc7798b81cf248952b6098c27dd10cad0ec0d2407094"

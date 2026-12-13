@@ -1,0 +1,5 @@
+#!/bin/sh
+# The Dais's switch helper, public install path (parallax_emu/switchctl.py): root-owned, run by the server user through one
+# narrow door (a sudo rule natively, the host broker parallax-switchd on Docker). Python runs isolated (-I): no PYTHONPATH,
+# no user site, the package dir only. The export places this file at bin/parallax-switch.
+exec /usr/bin/python3 -I -c 'import sys; sys.path.insert(0, "/opt/parallax-eqemu"); from parallax_emu import switchctl; sys.exit(switchctl.main(sys.argv[1:]))' "$@"

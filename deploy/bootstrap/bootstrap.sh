@@ -14,6 +14,8 @@ data_mount=/var/lib
 docker_apt_fingerprint=9DC858229FC7DD38854AE2D88D81803C0EBFCD88
 service_name=parallax-docker.service
 service_marker='# Managed by Parallax bootstrap'
+switchd_service=parallax-switchd.service
+switchd_user=parallax-switchd
 
 # shellcheck source=hardening.sh
 source "$bootstrap_dir/hardening.sh"
@@ -280,6 +282,64 @@ install_profile_service() {
     systemctl enable "$service_name"
 }
 
+# The Dais switch broker (coordinator 2026-12-13): a hardened host unit that stands in for the native sudo rule. Installed
+# before verify so the first install proves the buttons work; the game container reaches it through one bind mount.
+prepare_switch_answers() {
+    # Keep the canonical host path. Only non-secret answers and the broker audit
+    # live in this directory, which is never mounted in the game container.
+    local file=$state_dir/answers.env target=$state_dir/switchd/answers.env staging
+    if [[ -L $file ]]; then
+        [[ $(readlink -- "$file") == switchd/answers.env && -f $target && ! -L $target ]] ||
+            die "Unexpected installer answers link"
+    else
+        [[ -f $file && ! -L $target ]] || die "Missing or unsafe installer answers"
+        staging=$(mktemp -d "$state_dir/.login.XXXXXX")
+        install -m 0600 -o "$switchd_user" -g "$switchd_user" -- "$file" "$staging/answers.env"
+        mv -Tf -- "$staging/answers.env" "$target"
+        ln -s switchd/answers.env "$staging/current"
+        mv -Tf -- "$staging/current" "$file"
+        rmdir "$staging"
+    fi
+    chgrp "$switchd_user" "$state_dir/.bootstrap.lock"
+    chmod 0640 "$state_dir/.bootstrap.lock"
+}
+
+install_switchd() {
+    local source=$profile_dir/$switchd_service installed=$etc_dir/systemd/system/$switchd_service temporary marker
+    [[ -f $source ]] || return 0
+    if [[ -e $installed || -L $installed ]]; then
+        if [[ ! -f $installed || -L $installed ]] || ! IFS= read -r marker < "$installed" || [[ $marker != "$service_marker" ]]; then
+            die "Unmanaged $switchd_service already exists at $installed"
+        fi
+    fi
+    getent group docker >/dev/null || die "The docker group is missing; $switchd_service cannot reach Docker."
+    id -u "$switchd_user" >/dev/null 2>&1 ||
+        useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --user-group "$switchd_user"
+    usermod -aG docker "$switchd_user"
+    install -d -m 0750 -o "$switchd_user" -g "$switchd_user" -- "$state_dir/switchd"
+    install -d -m 2750 -o "$switchd_user" -g 1000 -- "$state_dir/switch"
+    prepare_switch_answers
+    if ! cmp -s "$installed" <(printf '%s\n' "$service_marker"; cat -- "$source"); then
+        temporary=$(mktemp "$etc_dir/systemd/system/.parallax-switchd.XXXXXX")
+        { printf '%s\n' "$service_marker"; cat -- "$source"; } > "$temporary"
+        chmod 0644 "$temporary"
+        mv -T -- "$temporary" "$installed"
+        systemctl daemon-reload
+        say "Installing $switchd_service"
+    fi
+    systemctl enable "$switchd_service"
+    systemctl restart "$switchd_service"
+}
+
+uninstall_switchd() {
+    local installed=$etc_dir/systemd/system/$switchd_service
+    if [[ -f $installed ]]; then
+        systemctl disable --now "$switchd_service" || true
+        rm -- "$installed"
+        systemctl daemon-reload
+    fi
+}
+
 stop_profile_stack() {
     if [[ -f $etc_dir/systemd/system/$service_name ]] &&
         systemctl is-active --quiet "$service_name" && systemctl stop "$service_name"; then
@@ -298,6 +358,7 @@ uninstall_profile_service() {
         rm -- "$installed"
         systemctl daemon-reload
     fi
+    uninstall_switchd
 }
 
 inventory_docker() {
@@ -675,6 +736,9 @@ main() {
         if [[ -f $profile_dir/$service_name ]]; then
             say "Would install $service_name and start and enable it after profile verification"
         fi
+        if [[ -f $profile_dir/$switchd_service ]]; then
+            say "Would install $switchd_service (the Dais switch broker) before profile verification"
+        fi
         network_token_notes
         say "Hardening is a separate phase. Use --hardening audit."
         return
@@ -692,6 +756,7 @@ main() {
     touch -- "$state_dir/stack.intent"
     rm -f -- "$state_dir/stack.stopped"
     start_profile
+    install_switchd
     profile_action verify
     install_profile_service
     network_token_notes

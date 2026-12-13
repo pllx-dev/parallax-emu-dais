@@ -126,7 +126,9 @@ Run `deploy/docker/parallax-docker cli era 6` on the Docker host to change the g
   the eqemu user starting, stopping or restarting the game unit, and reading status. Era runs and switches run
   host-side: `parallax-docker cli COMMAND [ARGS]` runs an installer command against the game container over
   `docker exec` as root, as `firstrun` does (for example `parallax-docker cli era 6`). The Dais's own switch
-  buttons (they call `sudo parallax-switch`) are therefore not available in the Docker profile.
+  buttons (they call `sudo parallax-switch` natively) reach the helper in the Docker profile through the host
+  broker `parallax-switchd` instead (2026-12-13, superseding "not available in the Docker profile"): a hardened host unit,
+  one bind-mounted socket, no Docker socket, shell or sudo for the Dais; see "The Dais switch buttons" below.
 - **Database password at the first run:** only in `eqemu_config.json` and `login.json`. They are written new at
   0600 by `server_config.py fresh` and `login.py local-config`, run as the eqemu user with the password on
   stdin. Neither overwrites an existing file.
@@ -197,3 +199,20 @@ the pinned commit at `/opt/parallax/profile`. Start runs `up` (an exit 2, compos
 config`, build, up, published ports equal to `ports` (and nothing on 0.0.0.0), secret values absent from images,
 container config, logs and compose.env, checks inside the container, then (without `--quick`) firstrun, verify, a
 stop/start, and a second firstrun that must be a no-op. The log goes to `/srv/parallax/smoke-<UTC>.log`.
+
+## The Dais switch buttons (2026-12-13, coordinator D1)
+
+- **Path.** Dais (eqemu, in the game container) -> unix socket `/run/parallax-switch/switch.sock` -> `parallax-switchd`
+  on the host -> `docker exec -u root parallax-game /opt/parallax-eqemu/bin/parallax-switch ARGS`. The socket directory
+  is `$PARALLAX_HOME/switch` (setgid, 2750, owned by the broker user, group 1000): the container's group may connect and
+  cannot create files. It is the only bind mount; `parallax-docker`'s model check allows exactly that source and target.
+- **Broker.** `deploy/docker/switchd/parallax_switchd.py`, unit `parallax-switchd.service` (installed by the bootstrap before
+  `verify`, user `parallax-switchd` in the docker group, no capabilities, strict sandbox, AF_UNIX only). It accepts one JSON
+  request per connection, rebuilds the helper's argument list from a strict grammar (the Dais's shapes; no `--force`, no other
+  flag), requires the peer to be uid 1000 inside the game container's cgroup, runs changes one at a time (a second change is
+  refused as busy; reads and previews still answer), and appends every request to `/srv/parallax/switchd/audit.log`. The
+  helper still enforces dais_buttons, nobody online, backup and the power lock, and logs to `parallax_switch_log`.
+- **Operator view.** Nothing to run. `parallax-docker verify` prints `PASS Dais buttons: ...` or `FAIL Dais buttons need
+  repair: <reason>`, and the Dais shows the same words on the cards.
+- **Residual risk.** A docker-group process is root-equivalent, which is why the broker is small, sandboxed and
+  grammar-checked. A host process that is uid 1000 *and* in the game container's cgroup is the container itself.

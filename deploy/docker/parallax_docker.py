@@ -16,6 +16,7 @@ import hashlib
 import ipaddress
 import json
 import os
+import pwd
 import re
 import shlex
 import secrets
@@ -671,7 +672,63 @@ def effective_lines(effective: list[tuple[str, str, str]]) -> list[str]:
     return sorted(lines)
 
 
-def model_problems(model: dict) -> list[str]:
+SWITCH_DIR = "switch"                       # under $PARALLAX_HOME: parallax-switchd's socket directory
+SWITCH_TARGET = "/run/parallax-switch"      # where the game container sees it
+SWITCH_SOCKET = f"{SWITCH_TARGET}/switch.sock"
+SWITCHD_USER = "parallax-switchd"
+EQEMU_GID = 1000                            # the container's eqemu group (Dockerfile.game)
+
+
+def ensure_switch_dir(home: str) -> list[str]:
+    """The socket directory before compose binds it (docker would otherwise create it root-owned): owned by the broker's
+    user (root until the bootstrap makes it), group the container's eqemu gid, setgid and 2750: the container's group
+    can enter and connect but not create or delete files."""
+    path = os.path.join(home, SWITCH_DIR)
+    os.makedirs(path, mode=0o2750, exist_ok=True)
+    try:
+        owner = pwd.getpwnam(SWITCHD_USER).pw_uid
+    except KeyError:
+        owner = 0
+    os.chown(path, owner, EQEMU_GID)
+    os.chmod(path, 0o2750)
+    return [] if owner else [f"note: no {SWITCHD_USER} user yet; the Dais buttons wait for the bootstrap to install it"]
+
+
+SWITCH_PROBE = (
+    "import json,socket,sys\n"
+    "c=socket.socket(socket.AF_UNIX);c.settimeout(20);c.connect(sys.argv[1])\n"
+    "c.sendall(json.dumps({'argv':['--policy','--json']}).encode()+b'\\n')\n"
+    "d=b''\n"
+    "while not d.endswith(b'\\n'):\n"
+    "  k=c.recv(65536)\n"
+    "  if not k:break\n"
+    "  d+=k\n"
+    "r=json.loads(d);p=json.loads(r.get('stdout') or '{}') if r.get('exit')==0 else {}\n"
+    "print(r.get('error') or ('buttons on' if p.get('buttons') else 'buttons off: '+str(p.get('message','')))[:200])\n"
+    "sys.exit(0 if p.get('buttons') else 1)\n")
+
+
+def buttons_check(docker=None) -> tuple[bool, str]:
+    """Can the Dais, as eqemu in the game container, reach the helper through the broker and are the buttons on?
+    A plain repair status when not: never a command for the operator."""
+    docker = docker or run
+    done = docker(["docker", "exec", "-u", "eqemu", GAME_CONTAINER, "python3", "-c", SWITCH_PROBE, SWITCH_SOCKET],
+                  capture_output=True, text=True)
+    text = (done.stdout or "").strip().splitlines()[-1:] or [(done.stderr or "").strip()[-200:]]
+    if done.returncode == 0:
+        return True, "Dais buttons: the broker answers and the buttons are on"
+    return False, f"Dais buttons need repair: {text[0] or 'the switch broker does not answer'}"
+
+
+def _is_switch_mount(service: str, volume: dict, home: str | None) -> bool:
+    """The one allowed bind mount: the game container's switch socket directory, read-write, nothing created on the host."""
+    source = str(volume.get("source") or "")
+    wanted = os.path.join(home, SWITCH_DIR) if home else None
+    return (service == "game" and volume.get("type") == "bind" and volume.get("target") == SWITCH_TARGET
+            and not volume.get("read_only") and (source == wanted if wanted else source.endswith("/" + SWITCH_DIR)))
+
+
+def model_problems(model: dict, home: str | None = None) -> list[str]:
     """The model's own lock-down (re-review 2026-12-04 follow-ups): publishes only on db, each host port to the same
     container port, none twice; exactly no-new-privileges on every service; no privileged service, host namespaces,
     added capabilities, devices or non-volume mounts; volumes on the local driver with no driver options."""
@@ -685,6 +742,8 @@ def model_problems(model: dict) -> list[str]:
                 problems.append(f"FAIL service {name} sets {key}")
         for volume in service.get("volumes") or []:
             if isinstance(volume, dict) and volume.get("type") != "volume":
+                if _is_switch_mount(name, volume, home):
+                    continue
                 problems.append(f"FAIL service {name} mounts {volume.get('type')} {volume.get('source')}")
         if (service.get("security_opt") or []) != SECURE:
             problems.append(f"FAIL service {name} security_opt is {service.get('security_opt')}, not {SECURE}")
@@ -887,7 +946,7 @@ def check_model(home: str) -> list[str]:
     except ValueError as error:
         return [f"FAIL {error}"]
     admin = admin_exists(home)
-    return (binding_problems(publishes(answers, admin), effective) + model_problems(model) +
+    return (binding_problems(publishes(answers, admin), effective) + model_problems(model, home) +
             dais_problems(model, admin) + network_problems(model))
 
 
@@ -965,6 +1024,7 @@ def up(home: str) -> tuple[int, list[str]]:
     conflicts = port_conflicts(publishes(answers, admin_exists(home)), current_publishes())
     if conflicts:
         return 2, lines + conflicts + ["refused: a publish address is taken; nothing changed"]
+    lines += ensure_switch_dir(home)
     done = run_compose(home, "up", "-d", "--wait", "db", "game")
     lines.append(f"up: exit {done.returncode}")
     if done.returncode == 0:
@@ -1291,7 +1351,9 @@ def verify(home: str) -> int:
             code = 1
         else:
             print(f"PASS {container} uses {zone} ({done.stdout.strip()})")
-    return code
+    ready, message = buttons_check()
+    print(("PASS " if ready else "FAIL ") + message)
+    return code if ready else 1
 
 
 def down(home: str) -> int:

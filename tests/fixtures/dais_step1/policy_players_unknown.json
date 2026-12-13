@@ -1,0 +1,273 @@
+{
+ "buttons": true,
+ "capabilities": {
+  "hotzones_manual": false
+ },
+ "confirm": "dry-run token",
+ "kinds": [
+  "event",
+  "guildbank-switch",
+  "personaltribute-switch",
+  "server-switch",
+  "live-switch"
+ ],
+ "never_for": "gm",
+ "players_online": null,
+ "switches": [
+  {
+   "id": "throne",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:throne"
+  },
+  {
+   "id": "parcels",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:parcels:1"
+  },
+  {
+   "id": "specb.drakkin",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:drakkin"
+  },
+  {
+   "id": "specb.berserker",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:berserker"
+  },
+  {
+   "id": "specb.froglok",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:froglok"
+  },
+  {
+   "id": "specb.research_vendor",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:research_vendor"
+  },
+  {
+   "id": "specb.beastlord",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:beastlord"
+  },
+  {
+   "id": "specb.woodelf_beastlord",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:woodelf_beastlord"
+  },
+  {
+   "id": "specb.froglok_monk",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:froglok_monk"
+  },
+  {
+   "id": "events.halloween",
+   "kind": "event",
+   "restart": false,
+   "source": "event:halloween"
+  },
+  {
+   "id": "events.frostfell",
+   "kind": "event",
+   "restart": false,
+   "source": "event:frostfell"
+  },
+  {
+   "id": "events.anniversary",
+   "kind": "event",
+   "restart": false,
+   "source": "event:anniversary"
+  },
+  {
+   "id": "events.bristlebane",
+   "kind": "event",
+   "restart": false,
+   "source": "event:bristlebane"
+  },
+  {
+   "id": "events.erollisi",
+   "kind": "event",
+   "restart": false,
+   "source": "event:erollisi"
+  },
+  {
+   "id": "events.brewday",
+   "kind": "event",
+   "restart": false,
+   "source": "event:brewday"
+  },
+  {
+   "id": "events.feast",
+   "kind": "event",
+   "restart": false,
+   "source": "event:feast"
+  },
+  {
+   "id": "events.newyear",
+   "kind": "event",
+   "restart": false,
+   "source": "event:newyear"
+  },
+  {
+   "id": "translocators",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:translocators:1"
+  },
+  {
+   "id": "boats.sailing",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:boats:0"
+  },
+  {
+   "id": "banners.place",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:banners:0"
+  },
+  {
+   "id": "qol.hott",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:hott:1"
+  },
+  {
+   "id": "qol.guildbank",
+   "kind": "guildbank-switch",
+   "restart": true,
+   "source": "server:guildbank:0"
+  },
+  {
+   "id": "qol.personaltribute",
+   "kind": "personaltribute-switch",
+   "restart": true,
+   "source": "server:personaltribute:0"
+  },
+  {
+   "id": "adventures.pom_hidden_jester",
+   "kind": "live-switch",
+   "restart": false,
+   "source": "server:pom_hidden_jester:1"
+  },
+  {
+   "id": "adventures.pom_castle",
+   "kind": "live-switch",
+   "restart": false,
+   "source": "server:pom_castle:1"
+  },
+  {
+   "id": "extras.gd_pom_castle",
+   "kind": "server-switch",
+   "restart": true,
+   "source": "server:gd_pom_castle:0"
+  }
+ ],
+ "unavailable": {
+  "aa.grant.granted_1687": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_182": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_2000": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_30050": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_30100": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_30150": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_30175": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_30180": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_30185": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_30190": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_30195": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_3209": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_3210": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_3218": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_3219": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_453": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_471": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_472": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_473": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_474": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_475": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_476": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_477": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_478": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_479": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_480": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_481": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_482": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_483": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_484": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_485": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_486": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_487": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_574": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_590": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_591": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_592": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_593": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_594": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_595": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_600": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_704": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_8081": "the installer can run it; its Dais button is not built yet",
+  "aa.grant.granted_8130": "the installer can run it; its Dais button is not built yet",
+  "aa.later.abyssal_steed": "the installer can run it; its Dais button is not built yet",
+  "aa.later.entrap_dru": "the installer can run it; its Dais button is not built yet",
+  "aa.later.foraging": "the installer can run it; its Dais button is not built yet",
+  "aa.later.furious_refrain": "the installer can run it; its Dais button is not built yet",
+  "aa.later.glyph_angry_thoughts": "the installer can run it; its Dais button is not built yet",
+  "aa.later.glyph_cataclysm": "the installer can run it; its Dais button is not built yet",
+  "aa.later.glyph_courage": "the installer can run it; its Dais button is not built yet",
+  "aa.later.glyph_frantic_infusion": "the installer can run it; its Dais button is not built yet",
+  "aa.later.glyph_genari_might": "the installer can run it; its Dais button is not built yet",
+  "aa.later.glyph_indeterminable_reward": "the installer can run it; its Dais button is not built yet",
+  "aa.later.glyph_lost_secrets": "the installer can run it; its Dais button is not built yet",
+  "aa.later.glyph_master": "the installer can run it; its Dais button is not built yet",
+  "aa.later.glyph_stored_life": "the installer can run it; its Dais button is not built yet",
+  "aa.later.hunters_attack_power": "the installer can run it; its Dais button is not built yet",
+  "aa.later.mana_blast": "the installer can run it; its Dais button is not built yet",
+  "aa.later.mental_clarity_brd": "the installer can run it; its Dais button is not built yet",
+  "aa.later.origin": "the installer can run it; its Dais button is not built yet",
+  "aa.later.quick_buff_bst": "the installer can run it; its Dais button is not built yet",
+  "aa.later.quick_buff_clr": "the installer can run it; its Dais button is not built yet",
+  "aa.later.quick_buff_dru": "the installer can run it; its Dais button is not built yet",
+  "aa.later.quick_buff_pal": "the installer can run it; its Dais button is not built yet",
+  "aa.later.quick_buff_rng": "the installer can run it; its Dais button is not built yet",
+  "aa.later.quick_damage_mag": "the installer can run it; its Dais button is not built yet",
+  "aa.later.spell_casting_reinforcement_shd": "the installer can run it; its Dais button is not built yet",
+  "aa.later.suspended_minion_shd": "the installer can run it; its Dais button is not built yet",
+  "aa.later.thiefs_intuition_brd": "the installer can run it; its Dais button is not built yet",
+  "aa.later.thiefs_intuition_rog": "the installer can run it; its Dais button is not built yet",
+  "aa.later.valiant_steed": "the installer can run it; its Dais button is not built yet",
+  "adventures.tov_dollhouse": "the installer can run it; its Dais button is not built yet",
+  "boats": "the installer can run it; its Dais button is not built yet",
+  "commons": "the installer can run it; its Dais button is not built yet",
+  "events": "the installer can run it; its Dais button is not built yet",
+  "fellowships": "the installer can run it; its Dais button is not built yet",
+  "fellowships.kits": "the installer can run it; its Dais button is not built yet",
+  "ldon": "the installer can run it; its Dais button is not built yet",
+  "mercs_a": "the installer can run it; its Dais button is not built yet",
+  "mercs_a.auto_roles": "this switch has no installer action yet",
+  "mercs_a.autonomy": "this switch has no installer action yet",
+  "mercs_a.cleric": "this switch has no installer action yet",
+  "mercs_a.enchanter": "this switch has no installer action yet",
+  "mercs_a.hiring_pok": "this switch has no installer action yet",
+  "mercs_a.rogue": "this switch has no installer action yet",
+  "mercs_a.shaman": "this switch has no installer action yet",
+  "mercs_a.system": "this switch has no installer action yet",
+  "nedaria": "the installer can run it; its Dais button is not built yet",
+  "openworld_holidays": "the installer can run it; its Dais button is not built yet",
+  "ornaments.epic": "the installer can run it; its Dais button is not built yet",
+  "parcels.bank": "the installer can run it; its Dais button is not built yet",
+  "pets": "the installer can run it; its Dais button is not built yet",
+  "qol.mnemonic_retention": "the installer can run it; its Dais button is not built yet",
+  "revamps": "the installer can run it; its Dais button is not built yet",
+  "specb.pok_all": "the installer can run it; its Dais button is not built yet",
+  "startlight.candle": "the installer can run it; its Dais button is not built yet"
+ }
+}

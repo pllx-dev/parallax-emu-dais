@@ -97,6 +97,11 @@ services:
       - parallax_opt:/opt
       - parallax_units:/etc/systemd/system
       - parallax_backups:/srv/parallax-backups
+      # The Dais's switch buttons (coordinator 2026-12-13): the one bind mount. parallax-switchd (host) listens on a socket
+      # here and runs the helper for the eqemu user only; the dir is read-only to the container's group, so it cannot
+      # create files. No Docker socket, no sudo, no capability comes with it. parallax-docker's model check allows
+      # exactly this source and target and nothing else.
+      - "${PARALLAX_HOME:?}/switch:/run/parallax-switch"
     healthcheck:
       # Healthy once the supervisor answers and the database does; once installed, the Dais must be up too.
       test: ["CMD-SHELL", "systemctl is-active --quiet mariadb && { [ ! -e /home/eqemu/server/dais ] || systemctl is-active --quiet dais; }"]

@@ -1,0 +1,52 @@
+# The host side of the Dais's switch buttons in the Docker profile (coordinator 2026-12-13, D1). Installed by the
+# bootstrap beside parallax-docker.service. It listens on /srv/parallax/switch/switch.sock (bind-mounted into the game
+# container) and runs the one helper through `docker exec`, for the container's eqemu user only. The user is in the docker
+# group, which is root-equivalent, so the sandbox below limits what this one small program can touch.
+[Unit]
+Description=Parallax Docker profile: the Dais switch broker
+Requires=docker.service
+After=docker.service parallax-docker.service
+PartOf=parallax-docker.service
+
+[Service]
+Type=simple
+User=parallax-switchd
+Group=parallax-switchd
+SupplementaryGroups=docker
+# Service-private aliases avoid granting traversal of the root-only state directory.
+BindPaths=/srv/parallax/switch:/run/parallax-switch /srv/parallax/switchd:/run/parallax-switchd
+BindReadOnlyPaths=/srv/parallax/.bootstrap.lock:/run/parallax-bootstrap.lock
+Environment=PARALLAX_SWITCHD_SOCKET=/run/parallax-switch/switch.sock
+Environment=PARALLAX_SWITCHD_AUDIT=/run/parallax-switchd/audit.log
+ExecStart=/usr/bin/python3 -I /opt/parallax/profile/deploy/docker/switchd/parallax_switchd.py serve
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+ReadWritePaths=/srv/parallax/switch /srv/parallax/switchd /run/parallax-switch /run/parallax-switchd
+UMask=0077
+TasksMax=64
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

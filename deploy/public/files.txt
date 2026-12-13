@@ -67,6 +67,7 @@ parallax_eqemu/hotzones_data/teek_info.lua
 parallax_eqemu/hotzones_data/teek_events.lua
 parallax_eqemu/hotzones_data/Franklin_Teek.lua
 parallax_eqemu/eradata/
+parallax_eqemu/shared_login.py
 !*/__pycache__/*
 !*/test_*
 !*/tests/*

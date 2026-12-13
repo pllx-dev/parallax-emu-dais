@@ -1,0 +1,67 @@
+{
+ "reply_busy": {
+  "error": "another change is running",
+  "exit": 75
+ },
+ "reply_helper_refused": {
+  "exit": 2,
+  "stdout": "{\"result\":\"refused\"}"
+ },
+ "reply_not_allowed": {
+  "error": "not allowed",
+  "exit": 126
+ },
+ "reply_ok": {
+  "exit": 0,
+  "stdout": "{\"result\":\"dry-run\"}"
+ },
+ "reply_timeout": {
+  "error": "timed out",
+  "exit": 124
+ },
+ "request_confirm": {
+  "argv": [
+   "--id",
+   "throne",
+   "--state",
+   "off",
+   "--confirm",
+   "0123456789abcdef",
+   "--json",
+   "--who",
+   "Oculus"
+  ]
+ },
+ "request_hotzones_preview_with_stdin": {
+  "argv": [
+   "--hotzones",
+   "preview",
+   "--enabled",
+   "on",
+   "--zones",
+   "1,2",
+   "--bonus-percent",
+   "25",
+   "--json"
+  ],
+  "stdin": "SESSION"
+ },
+ "request_policy": {
+  "argv": [
+   "--policy",
+   "--json"
+  ]
+ },
+ "request_preview": {
+  "argv": [
+   "--id",
+   "throne",
+   "--state",
+   "off",
+   "--dry-run",
+   "--json",
+   "--who",
+   "Oculus"
+  ]
+ }
+}

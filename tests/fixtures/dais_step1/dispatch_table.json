@@ -1,0 +1,1010 @@
+[
+ {
+  "id": "throne",
+  "kind": "server-switch",
+  "label": "Throne of Heroes",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "parcels",
+  "kind": "server-switch",
+  "label": "Parcels",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "specb.drakkin",
+  "kind": "server-switch",
+  "label": "Drakkin",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "specb.berserker",
+  "kind": "server-switch",
+  "label": "Berserker",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "specb.froglok",
+  "kind": "server-switch",
+  "label": "Froglok",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "specb.research_vendor",
+  "kind": "server-switch",
+  "label": "Research vendors",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "specb.pok_all",
+  "kind": "",
+  "label": "Everyone starts in PoK",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "specb.beastlord",
+  "kind": "server-switch",
+  "label": "Beastlords early",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "specb.woodelf_beastlord",
+  "kind": "server-switch",
+  "label": "Wood Elf Beastlord",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "specb.froglok_monk",
+  "kind": "server-switch",
+  "label": "Froglok Monk",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "startlight.candle",
+  "kind": "",
+  "label": "Starting candle",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "ornaments.epic",
+  "kind": "",
+  "label": "Epic ornaments",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "events",
+  "kind": "",
+  "label": "Holiday events",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "events.halloween",
+  "kind": "event",
+  "label": "Halloween",
+  "reason": "",
+  "restart": false,
+  "status": "button"
+ },
+ {
+  "id": "events.frostfell",
+  "kind": "event",
+  "label": "Frostfell",
+  "reason": "",
+  "restart": false,
+  "status": "button"
+ },
+ {
+  "id": "events.anniversary",
+  "kind": "event",
+  "label": "Anniversary",
+  "reason": "",
+  "restart": false,
+  "status": "button"
+ },
+ {
+  "id": "openworld_holidays",
+  "kind": "",
+  "label": "Open-world holidays (parked; opt-in)",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "events.bristlebane",
+  "kind": "event",
+  "label": "Bristlebane Day",
+  "reason": "",
+  "restart": false,
+  "status": "button"
+ },
+ {
+  "id": "events.erollisi",
+  "kind": "event",
+  "label": "Erollisi Day",
+  "reason": "",
+  "restart": false,
+  "status": "button"
+ },
+ {
+  "id": "events.brewday",
+  "kind": "event",
+  "label": "Brew Day",
+  "reason": "",
+  "restart": false,
+  "status": "button"
+ },
+ {
+  "id": "events.feast",
+  "kind": "event",
+  "label": "Feast of Giving",
+  "reason": "",
+  "restart": false,
+  "status": "button"
+ },
+ {
+  "id": "events.newyear",
+  "kind": "event",
+  "label": "New Year",
+  "reason": "",
+  "restart": false,
+  "status": "button"
+ },
+ {
+  "id": "revamps",
+  "kind": "",
+  "label": "2003 zone revamps",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "ldon",
+  "kind": "",
+  "label": "LDoN adventures",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "ldon.agents",
+  "kind": "",
+  "label": "City Wayfarer agents",
+  "reason": "follows its parent ldon",
+  "restart": false,
+  "status": "part"
+ },
+ {
+  "id": "commons",
+  "kind": "",
+  "label": "East Commons tome camp",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "fellowships",
+  "kind": "",
+  "label": "Fellowships",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "fellowships.kits",
+  "kind": "",
+  "label": "Fellowship aura kits",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "pets",
+  "kind": "",
+  "label": "Pet-power pets",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "nedaria",
+  "kind": "",
+  "label": "Nedaria's Landing",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "translocators",
+  "kind": "server-switch",
+  "label": "Translocators",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "boats",
+  "kind": "",
+  "label": "Boats across zones",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "boats.sailing",
+  "kind": "server-switch",
+  "label": "Route ships sail",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "banners",
+  "kind": "",
+  "label": "Guild banners",
+  "reason": "follows its parent qol.guildbank",
+  "restart": false,
+  "status": "part"
+ },
+ {
+  "id": "banners.place",
+  "kind": "server-switch",
+  "label": "Guilds may plant banners",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "mercs_a",
+  "kind": "",
+  "label": "Mercs A",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "mercs_a.system",
+  "kind": "",
+  "label": "Mercs A root",
+  "reason": "this switch has no installer action yet",
+  "restart": false,
+  "status": "none"
+ },
+ {
+  "id": "mercs_a.hiring_pok",
+  "kind": "",
+  "label": "Hiring at the PoK liaison",
+  "reason": "this switch has no installer action yet",
+  "restart": false,
+  "status": "none"
+ },
+ {
+  "id": "mercs_a.autonomy",
+  "kind": "",
+  "label": "Merc role policy and orders",
+  "reason": "this switch has no installer action yet",
+  "restart": false,
+  "status": "none"
+ },
+ {
+  "id": "qol.hott",
+  "kind": "server-switch",
+  "label": "Target of Target for every character",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "qol.guildbank",
+  "kind": "guildbank-switch",
+  "label": "Guild hall in Plane of Knowledge",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "qol.personaltribute",
+  "kind": "personaltribute-switch",
+  "label": "Personal tribute open early",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ },
+ {
+  "id": "aa.later.glyph_courage",
+  "kind": "",
+  "label": "Glyph of Courage",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.glyph_stored_life",
+  "kind": "",
+  "label": "Glyph of Stored Life",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.glyph_angry_thoughts",
+  "kind": "",
+  "label": "Glyph of Angry Thoughts",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.glyph_master",
+  "kind": "",
+  "label": "Glyph of the Master",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.glyph_genari_might",
+  "kind": "",
+  "label": "Glyph of Genari Might",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.glyph_cataclysm",
+  "kind": "",
+  "label": "Glyph of the Cataclysm",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.glyph_indeterminable_reward",
+  "kind": "",
+  "label": "Glyph of Indeterminable Reward",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.glyph_lost_secrets",
+  "kind": "",
+  "label": "Glyph of Lost Secrets",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.glyph_frantic_infusion",
+  "kind": "",
+  "label": "Glyph of Frantic Infusion",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.origin",
+  "kind": "",
+  "label": "Origin",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.foraging",
+  "kind": "",
+  "label": "Foraging",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.thiefs_intuition_rog",
+  "kind": "",
+  "label": "Thief's Intuition (rogue)",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.thiefs_intuition_brd",
+  "kind": "",
+  "label": "Thief's Intuition (bard)",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.valiant_steed",
+  "kind": "",
+  "label": "Valiant Steed",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.abyssal_steed",
+  "kind": "",
+  "label": "Abyssal Steed",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.hunters_attack_power",
+  "kind": "",
+  "label": "Hunter's Attack Power",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.mana_blast",
+  "kind": "",
+  "label": "Mana Blast",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.furious_refrain",
+  "kind": "",
+  "label": "Furious Refrain",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.quick_buff_clr",
+  "kind": "",
+  "label": "Quick Buff for clerics",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.quick_buff_pal",
+  "kind": "",
+  "label": "Quick Buff for paladins",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.quick_buff_rng",
+  "kind": "",
+  "label": "Quick Buff for rangers",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.quick_buff_dru",
+  "kind": "",
+  "label": "Quick Buff for druids",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.quick_buff_bst",
+  "kind": "",
+  "label": "Quick Buff for beastlords",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.spell_casting_reinforcement_shd",
+  "kind": "",
+  "label": "Spell Casting Reinforcement for shadowknights",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.suspended_minion_shd",
+  "kind": "",
+  "label": "Suspended Minion for shadowknights",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.entrap_dru",
+  "kind": "",
+  "label": "Entrap for druids",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.mental_clarity_brd",
+  "kind": "",
+  "label": "Mental Clarity for bards",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.later.quick_damage_mag",
+  "kind": "",
+  "label": "Quick Damage for magicians",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_182",
+  "kind": "",
+  "label": "Summon Personal Tribute Master",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_453",
+  "kind": "",
+  "label": "Summon Permutation Peddler",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_471",
+  "kind": "",
+  "label": "Gift of the Dark Reign",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_472",
+  "kind": "",
+  "label": "Tenacity of the Dark Reign",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_473",
+  "kind": "",
+  "label": "Embrace of the Dark Reign",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_474",
+  "kind": "",
+  "label": "Power of the Dark Reign",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_475",
+  "kind": "",
+  "label": "Fervor of the Dark Reign",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_476",
+  "kind": "",
+  "label": "Gift of the Keepers",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_477",
+  "kind": "",
+  "label": "Valor of the Keepers",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_478",
+  "kind": "",
+  "label": "Embrace of the Keepers",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_479",
+  "kind": "",
+  "label": "Power of the Keepers",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_480",
+  "kind": "",
+  "label": "Sanctity of the Keepers",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_481",
+  "kind": "",
+  "label": "Lesson of the Devoted",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_482",
+  "kind": "",
+  "label": "Infusion of the Faithful",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_483",
+  "kind": "",
+  "label": "Chaotic Jester",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_484",
+  "kind": "",
+  "label": "Expedient Recovery",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_485",
+  "kind": "",
+  "label": "Steadfast Servant",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_486",
+  "kind": "",
+  "label": "Staunch Recovery",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_487",
+  "kind": "",
+  "label": "Intensity of the Resolute",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_574",
+  "kind": "",
+  "label": "Harmonic Dissonance",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_590",
+  "kind": "",
+  "label": "Breath of Atathus",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_591",
+  "kind": "",
+  "label": "Breath of Draton'ra",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_592",
+  "kind": "",
+  "label": "Breath of Osh'vir",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_593",
+  "kind": "",
+  "label": "Breath of Venesh",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_594",
+  "kind": "",
+  "label": "Breath of Mysaphar",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_595",
+  "kind": "",
+  "label": "Breath of Keikolin",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_600",
+  "kind": "",
+  "label": "Blessing of the Devoted",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_704",
+  "kind": "",
+  "label": "Hero's Barracks",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_1687",
+  "kind": "",
+  "label": "Summon Tome of the Hero's Journey",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_2000",
+  "kind": "",
+  "label": "Armor of Experience",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_3209",
+  "kind": "",
+  "label": "Enchant Temporite",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_3210",
+  "kind": "",
+  "label": "Mass Enchant Temporite",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_3218",
+  "kind": "",
+  "label": "Enchant Cosgrite",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_3219",
+  "kind": "",
+  "label": "Mass Enchant Cosgrite",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_8081",
+  "kind": "",
+  "label": "Summon Resupply Agent",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_8130",
+  "kind": "",
+  "label": "Summon Clockwork Banker",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_30050",
+  "kind": "",
+  "label": "Unknown AA 30050",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_30100",
+  "kind": "",
+  "label": "Unknown AA 30100",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_30150",
+  "kind": "",
+  "label": "Unknown AA 30150",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_30175",
+  "kind": "",
+  "label": "Unknown AA 30175",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_30180",
+  "kind": "",
+  "label": "Unknown AA 30180",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_30185",
+  "kind": "",
+  "label": "Unknown AA 30185",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_30190",
+  "kind": "",
+  "label": "Unknown AA 30190",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "aa.grant.granted_30195",
+  "kind": "",
+  "label": "Unknown AA 30195",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "qol.mnemonic_retention",
+  "kind": "",
+  "label": "Mnemonic Retention (extra spell gems)",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "adventures.pom_hidden_jester",
+  "kind": "live-switch",
+  "label": "PoM expedition: Hidden Jester",
+  "reason": "",
+  "restart": false,
+  "status": "button"
+ },
+ {
+  "id": "adventures.pom_castle",
+  "kind": "live-switch",
+  "label": "PoM expedition: Bristlebane's castle",
+  "reason": "",
+  "restart": false,
+  "status": "button"
+ },
+ {
+  "id": "adventures.tov_dollhouse",
+  "kind": "",
+  "label": "ToV dollhouse run (Willard the Butler)",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "parcels.bank",
+  "kind": "",
+  "label": "Parcel merchant at every bank",
+  "reason": "the installer can run it; its Dais button is not built yet",
+  "restart": false,
+  "status": "step2"
+ },
+ {
+  "id": "mercs_a.cleric",
+  "kind": "",
+  "label": "Cleric mercenaries",
+  "reason": "this switch has no installer action yet",
+  "restart": false,
+  "status": "none"
+ },
+ {
+  "id": "mercs_a.enchanter",
+  "kind": "",
+  "label": "Enchanter mercenaries",
+  "reason": "this switch has no installer action yet",
+  "restart": false,
+  "status": "none"
+ },
+ {
+  "id": "mercs_a.shaman",
+  "kind": "",
+  "label": "Shaman mercenaries",
+  "reason": "this switch has no installer action yet",
+  "restart": false,
+  "status": "none"
+ },
+ {
+  "id": "mercs_a.rogue",
+  "kind": "",
+  "label": "Rogue mercenaries",
+  "reason": "this switch has no installer action yet",
+  "restart": false,
+  "status": "none"
+ },
+ {
+  "id": "mercs_a.auto_roles",
+  "kind": "",
+  "label": "Automatic group roles",
+  "reason": "this switch has no installer action yet",
+  "restart": false,
+  "status": "none"
+ },
+ {
+  "id": "extras.hotzones",
+  "kind": "",
+  "label": "Manual hot zones",
+  "reason": "changed on the Hot zones page",
+  "restart": false,
+  "status": "own-page"
+ },
+ {
+  "id": "extras.gd_pom_castle",
+  "kind": "server-switch",
+  "label": "Great Divide PoM castle",
+  "reason": "",
+  "restart": true,
+  "status": "button"
+ }
+]
