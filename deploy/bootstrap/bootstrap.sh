@@ -319,6 +319,8 @@ install_switchd() {
     install -d -m 0750 -o "$switchd_user" -g "$switchd_user" -- "$state_dir/switchd"
     install -d -m 2750 -o "$switchd_user" -g 1000 -- "$state_dir/switch"
     prepare_switch_answers
+    install -d -m 0755 -o root -g root -- /usr/local/lib/parallax-switchd
+    install -m 0755 -o root -g root -- "$profile_dir/switchd/parallax_switchd.py" /usr/local/lib/parallax-switchd/parallax_switchd.py
     if ! cmp -s "$installed" <(printf '%s\n' "$service_marker"; cat -- "$source"); then
         temporary=$(mktemp "$etc_dir/systemd/system/.parallax-switchd.XXXXXX")
         { printf '%s\n' "$service_marker"; cat -- "$source"; } > "$temporary"
@@ -336,6 +338,7 @@ uninstall_switchd() {
     if [[ -f $installed ]]; then
         systemctl disable --now "$switchd_service" || true
         rm -- "$installed"
+        rm -rf -- /usr/local/lib/parallax-switchd
         systemctl daemon-reload
     fi
 }

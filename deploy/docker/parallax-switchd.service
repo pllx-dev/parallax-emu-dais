@@ -18,7 +18,8 @@ BindPaths=/srv/parallax/switch:/run/parallax-switch /srv/parallax/switchd:/run/p
 BindReadOnlyPaths=/srv/parallax/.bootstrap.lock:/run/parallax-bootstrap.lock
 Environment=PARALLAX_SWITCHD_SOCKET=/run/parallax-switch/switch.sock
 Environment=PARALLAX_SWITCHD_AUDIT=/run/parallax-switchd/audit.log
-ExecStart=/usr/bin/python3 -I /opt/parallax/profile/deploy/docker/switchd/parallax_switchd.py serve
+# The program is installed root-owned and world-readable (the profile checkout is root-only, so this user could not read it there).
+ExecStart=/usr/bin/python3 -I /usr/local/lib/parallax-switchd/parallax_switchd.py serve
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=yes
