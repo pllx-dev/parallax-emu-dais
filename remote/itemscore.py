@@ -91,9 +91,10 @@ def score(item, profile):
     return total
 
 
-def eligible(item, profile):
-    """Class, level, era and the always-excluded kinds. Race and deity are the caller's concern."""
-    if int(_n(item, "minstatus")) > 0 or int(_n(item, "book")) > 0 or int(_n(item, "itemtype")) == T_AUGMENT:
+def eligible(item, profile, augment=False):
+    """Class, level, era and the always-excluded kinds. Race and deity are the caller's concern.
+    augment=True asks for augments only (they are never eligible for a worn slot)."""
+    if int(_n(item, "minstatus")) > 0 or int(_n(item, "book")) > 0 or (int(_n(item, "itemtype")) == T_AUGMENT) != augment:
         return False
     if not int(_n(item, "classes")) & CLASS_BIT[profile.cls] or _n(item, "reqlevel") > profile.level:
         return False
@@ -125,3 +126,31 @@ def fits_slot(item, slot, cls, dual_wield=False):
     if slot == 22:
         return itemtype in (T_ARROW, T_THROWN)
     return True
+
+
+# Augments. items.augtype is a bitmask of the slot types an augment fits (bit type-1); items.augrestrict limits the host
+# item (codes as in the EQEmu item struct; the ones we resolve are listed, any other code is skipped by the generator).
+AUG_RESTRICT_TYPES = {
+    0: None, 1: "armor", 2: WEAPON_TYPES | {5}, 3: {0, 2, 3}, 4: TWO_HANDED, 5: {0}, 6: {3}, 7: {2, 35}, 8: {45},
+    9: {1}, 10: {4}, 11: {35}, 12: {5},
+}
+
+
+def aug_fits_type(item, aug_type):
+    return bool(int(_n(item, "augtype")) & (1 << (aug_type - 1)))
+
+
+def aug_restrict_resolved(code):
+    return code in AUG_RESTRICT_TYPES
+
+
+def aug_restrict_fits(code, host_itemtype):
+    """Does an augment with this augrestrict code fit a host item of this item type? Unknown codes never fit."""
+    if code not in AUG_RESTRICT_TYPES:
+        return False
+    allowed = AUG_RESTRICT_TYPES[code]
+    if allowed is None:
+        return True
+    if allowed == "armor":
+        return host_itemtype not in WEAPON_TYPES | {5, T_SHIELD}
+    return host_itemtype in allowed

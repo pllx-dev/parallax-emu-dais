@@ -20,7 +20,7 @@ ITEM_COLUMNS = ("id name itemtype slots classes races deity reqlevel reclevel ac
                 "acha attack haste regen manaregen heroic_str heroic_sta heroic_agi heroic_dex heroic_int heroic_wis "
                 "heroic_cha focuseffect clickeffect procrate damage delay nodrop minstatus book fr mr cr dr pr "
                 "svcorruption avoidance accuracy shielding dotshielding spellshield stunresist strikethrough "
-                "combateffects damageshield dsmitigation spelldmg healamt").split()
+                "combateffects damageshield dsmitigation spelldmg healamt augtype augrestrict loregroup lore").split()
 UNRELEASED_ERA = 90      # parallax_item_eras uses 99 for items no era ships
 PICKS_PER_CAP = 3        # best plus two runners-up under each era cap
 ALL_RACES = 0xFFFF       # the table has no race column, so an item must fit every playable race
@@ -112,6 +112,130 @@ def sample(items, cls, level, era):
     return 0
 
 
+def lore_key(item):
+    """0 for a plain item; else a key shared by items that cannot be held together (the engine's rule: the lore group,
+    or the item itself when it is lore without a group)."""
+    group = int(item.get("loregroup") or 0)
+    if group > 0:
+        return group
+    if group != 0 or (item.get("lore") or "").startswith("*"):
+        return 1000000000 + int(item["id"])
+    return 0
+
+
+def choose_augments(slot_types, host_itemtype, rows_for_type, items_by_id, lore_used):
+    """What the engine does for one granted item (common/gearup_logic.cpp ChooseAugments): per open slot the first row,
+    best first, whose restrict code fits the host item and whose lore key is not used yet in this set."""
+    chosen = []
+    for aug_type in slot_types:
+        pick = None
+        if aug_type:
+            for r in rows_for_type(aug_type):
+                cand = items_by_id[r[4]]
+                key = lore_key(cand)
+                if not sc.aug_restrict_fits(r[3], host_itemtype) or (key and key in lore_used):
+                    continue
+                pick = cand
+                if key:
+                    lore_used.add(key)
+                break
+        chosen.append(pick)
+    return chosen
+
+
+def aug_types(db):
+    """Aug slot types worn items carry (era-agnostic: the engine filters by era)."""
+    union = " UNION ".join(f"SELECT augslot{n}type t FROM items WHERE itemclass = 0 AND augslot{n}type > 0" for n in range(1, 7))
+    return sorted(int(r[0]) for r in mysql(db, union))
+
+
+def aug_rows(cls, items, levels, caps, types):
+    """(class, level, aug_type, restrict, item_id, score, era) rows: best + runners-up per slot type and restrict code."""
+    augs = [it for it in items if int(it["itemtype"]) == sc.T_AUGMENT and int(it["classes"]) & sc.CLASS_BIT[cls]
+            and sc.aug_restrict_resolved(int(it["augrestrict"] or 0))]
+    rows = []
+    for level in levels:
+        profile = sc.Profile(cls=cls, level=level)
+        usable = [(sc.score(it, profile), int(it["id"]), it) for it in augs if sc.eligible(it, profile, augment=True)]
+        usable.sort(key=lambda t: (-t[0], t[1]))
+        for aug_type in types:
+            by_restrict = {}
+            for score, item_id, it in usable:
+                if sc.aug_fits_type(it, aug_type):
+                    by_restrict.setdefault(int(it["augrestrict"] or 0), []).append((score, item_id, it))
+            for restrict, entries in by_restrict.items():
+                # A lore augment goes in once per set, so a list of three cannot fill a whole set when its best are
+                # lore: keep the best plain ones and the best lore ones apart.
+                seen = {(c, lore): 0 for c in caps for lore in (False, True)}
+                for score, item_id, it in entries:
+                    era, lore = int(it["era"]), lore_key(it) != 0
+                    wanted = [c for c in caps if c >= era and seen[(c, lore)] < PICKS_PER_CAP]
+                    for c in wanted:
+                        seen[(c, lore)] += 1
+                    if wanted:
+                        rows.append((sc.CLASS_IDS[cls], level, aug_type, restrict, item_id, int(score * SCORE_SCALE), era))
+                    if all(v >= PICKS_PER_CAP for v in seen.values()):
+                        break
+    return rows
+
+
+def skipped_restrict_codes(items):
+    return sorted({int(it["augrestrict"] or 0) for it in items if int(it["itemtype"]) == sc.T_AUGMENT
+                   and not sc.aug_restrict_resolved(int(it["augrestrict"] or 0))})
+
+
+def table_comment(db, table):
+    got = mysql(db, "SELECT table_comment FROM information_schema.tables WHERE table_schema = DATABASE() "
+                    f"AND table_name = '{table}'")
+    return got[0][0] if got else None
+
+
+AUG_TABLE = """CREATE TABLE IF NOT EXISTS tool_gearup_augments (
+  class tinyint NOT NULL, level smallint NOT NULL, aug_type tinyint NOT NULL, augrestrict tinyint NOT NULL,
+  item_id int NOT NULL, score mediumint NOT NULL, expansion tinyint NOT NULL,
+  KEY class_level (class, level, aug_type)) ENGINE=InnoDB"""
+
+
+def write_table(db, table, columns, rows, width, signature):
+    sql = [f"DROP TABLE IF EXISTS {table}_new", f"CREATE TABLE {table}_new LIKE {table}"]
+    template = "(" + ",".join(["%d"] * width) + ")"
+    for i in range(0, len(rows), 2000):
+        values = ",".join(template % r for r in rows[i:i + 2000])
+        sql.append(f"INSERT INTO {table}_new ({columns}) VALUES {values}")
+    sql += [f"DROP TABLE IF EXISTS {table}_prev", f"ALTER TABLE {table}_new COMMENT = '{signature}'",
+            f"RENAME TABLE {table} TO {table}_prev, {table}_new TO {table}"]
+    subprocess.run(["mysql", db], input=";\n".join(sql) + ";\n", check=True, text=True)
+
+
+def sample_augs(db, items, cls, level, era):
+    """The chosen host item per slot with its aug slots filled the way the engine will fill them (read-only preview)."""
+    era, level = int(era), int(level)
+    by_id = {int(it["id"]): it for it in items}
+    rows = class_rows(cls, items, [level], era_caps(items))
+    best = {}
+    for r in sorted(rows, key=lambda r: (-r[4], -r[5])):
+        if r[5] <= era and r[2] not in best:
+            best[r[2]] = r[3]
+    slot_cols = ", ".join(f"augslot{n}type" for n in range(1, 7))
+    types = {int(r[0]): [int(x) for x in r[1:]] for r in mysql(
+        db, f"SELECT id, {slot_cols} FROM items WHERE id IN ({','.join(str(i) for i in best.values())})")}
+    aug_by_type = {}
+    for r in aug_rows(cls, items, [level], era_caps(items), sorted({t for ts in types.values() for t in ts if t})):
+        if r[6] <= era:
+            aug_by_type.setdefault(r[2], []).append(r)
+    lore_used = set()        # a lore augment goes in once per whole set, not once per item
+    for slot in sorted(best):
+        host = by_id[best[slot]]
+        slot_types = types.get(best[slot], [])
+        picks = choose_augments(
+            slot_types, int(host["itemtype"]),
+            lambda t: sorted(aug_by_type.get(t, []), key=lambda r: (-r[5], -r[6])), by_id, lore_used)
+        placed = ["type %d: %s" % (t, p["name"] if p else "-") for t, p in zip(slot_types, picks) if t]
+        if placed:
+            print("%-11s %-34s %s" % (sc.SLOT_NAMES[slot], host["name"], "; ".join(placed)))
+    return 0
+
+
 def parse_levels(text):
     low, _, high = text.partition("-")
     return range(int(low), int(high or low) + 1)
@@ -123,35 +247,40 @@ def main(argv=None):
     ap.add_argument("--classes", default=",".join(sc.CLASS_IDS))
     ap.add_argument("--levels", default="1-115")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--sample-augs", metavar="CLASS:LEVEL:ERA", help="preview the augments in the chosen items' aug slots")
     ap.add_argument("--sample", metavar="CLASS:LEVEL:ERA", help="print the chosen set instead of writing the table")
     args = ap.parse_args(argv)
     items = read_items(args.db)
     if len(items) < 1000:
         print(f"gearup_bis: only {len(items)} usable items; keeping the current table")
         return 1
+    if args.sample_augs:
+        return sample_augs(args.db, items, *args.sample_augs.split(":"))
     if args.sample:
         return sample(items, *args.sample.split(":"))
     signature = "bis:%s" % hashlib.md5(repr((sorted(tuple(sorted(it.items())) for it in items), SCORE_SCALE, PICKS_PER_CAP,
                                               args.classes, args.levels, sc.WEIGHTS)).encode()).hexdigest()[:16]
-    if not args.dry_run and mysql(args.db, "SELECT table_comment FROM information_schema.tables WHERE table_schema = "
-                                  "DATABASE() AND table_name = 'tool_gearup_armor_sets'") == [[signature]]:
-        print("gearup_bis: the table already matches this server's items; nothing to do")
-        return 0
-    caps, rows = era_caps(items), []
-    for cls in args.classes.split(","):
-        rows.extend(class_rows(cls, items, parse_levels(args.levels), caps))
-    print(f"gearup_bis: {len(rows)} rows from {len(items)} items, era caps {caps[0]}..{caps[-1]}")
+    caps, classes, levels = era_caps(items), args.classes.split(","), parse_levels(args.levels)
     if args.dry_run:
+        print(f"gearup_bis: dry run, {sum(len(class_rows(c, items, levels, caps)) for c in classes)} armor rows")
         return 0
-    sql = ["DROP TABLE IF EXISTS tool_gearup_armor_sets_new",
-           "CREATE TABLE tool_gearup_armor_sets_new LIKE tool_gearup_armor_sets"]
-    for i in range(0, len(rows), 2000):
-        values = ",".join("(%d,%d,%d,%d,%d,%d)" % r for r in rows[i:i + 2000])
-        sql.append(f"INSERT INTO tool_gearup_armor_sets_new (class, level, slot, item_id, score, expansion) VALUES {values}")
-    sql += ["DROP TABLE IF EXISTS tool_gearup_armor_sets_prev",
-            f"ALTER TABLE tool_gearup_armor_sets_new COMMENT = '{signature}'",
-            "RENAME TABLE tool_gearup_armor_sets TO tool_gearup_armor_sets_prev, tool_gearup_armor_sets_new TO tool_gearup_armor_sets"]
-    subprocess.run(["mysql", args.db], input=";\n".join(sql) + ";\n", check=True, text=True)
+    if table_comment(args.db, "tool_gearup_armor_sets") == signature:
+        print("gearup_bis: the armor table already matches this server's items; nothing to do")
+    else:
+        rows = [r for cls in classes for r in class_rows(cls, items, levels, caps)]
+        print(f"gearup_bis: {len(rows)} rows from {len(items)} items, era caps {caps[0]}..{caps[-1]}")
+        write_table(args.db, "tool_gearup_armor_sets", "class, level, slot, item_id, score, expansion", rows, 6, signature)
+    # Augments (phase 2). The table is inert until the engine reads it.
+    subprocess.run(["mysql", args.db, "-e", AUG_TABLE], check=True)
+    if table_comment(args.db, "tool_gearup_augments") == signature:
+        print("gearup_bis: the augment table already matches; nothing to do")
+        return 0
+    types = aug_types(args.db)
+    rows = [r for cls in classes for r in aug_rows(cls, items, levels, caps, types)]
+    skipped = skipped_restrict_codes(items)
+    print(f"gearup_bis: {len(rows)} augment rows, slot types {types}"
+          + (f", skipped unresolved augrestrict codes {skipped}" if skipped else ""))
+    write_table(args.db, "tool_gearup_augments", "class, level, aug_type, augrestrict, item_id, score, expansion", rows, 7, signature)
     return 0
 
 
