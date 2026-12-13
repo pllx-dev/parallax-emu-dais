@@ -4,6 +4,10 @@
 # One path per line. A trailing / takes a folder. !glob excludes (fnmatch, case-folded, as the exporter does).
 # Data (content/era/, the eradata *_data folders and data files) ships as the pinned era pack asset, not as code.
 bin/parallax-emu
+bin/parallax-hotzones
+remote/gearup_bis.py
+remote/gearup_charms.sql
+remote/itemscore.py
 parallax_emu/
 deploy/docker/
 deploy/bootstrap/bootstrap.sh
@@ -37,6 +41,14 @@ parallax_eqemu/server_config.py
 parallax_eqemu/floatfix.py
 parallax_eqemu/sqlbind.py
 parallax_eqemu/sqlsafe.py
+parallax_eqemu/hotzones_auth.py
+parallax_eqemu/hotzones_command.py
+parallax_eqemu/hotzones_journal.py
+parallax_eqemu/hotzones_local.py
+parallax_eqemu/hotzones_native.py
+parallax_eqemu/hotzones_provider.py
+parallax_eqemu/hotzones_world.py
+parallax_eqemu/hotzones_live.py
 parallax_eqemu/hotzones_backend.py
 parallax_eqemu/hotzones_config.py
 parallax_eqemu/hotzones_contract.py

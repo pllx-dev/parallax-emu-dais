@@ -1,0 +1,7 @@
+#!/usr/bin/python3 -I
+"""Installed root worker/contract entry point; isolated import from its own package."""
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from parallax_eqemu.hotzones_command import main
+sys.exit(main())

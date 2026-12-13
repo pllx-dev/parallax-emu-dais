@@ -17,6 +17,8 @@ check() {
     if "$@" >/dev/null 2>&1; then echo "PASS  $description"; else echo "FAIL  $description"; failures=$((failures + 1)); fi
 }
 sql() { mysql -N "$DB" -e "$1" 2>/dev/null; }
+# Statements over 128 KiB cannot be one exec argument (MAX_ARG_STRLEN): send those on stdin.
+sql_in() { mysql -N "$DB" 2>/dev/null; }
 py() { PYTHONPATH="$PKG" python3 -m "$@"; }
 pack() { jq -r "$1" "$PACK/pack.json"; }
 is_count() { [[ "${1:-}" =~ ^[0-9]+$ ]]; }
@@ -362,6 +364,19 @@ pt_state="$(sql "SELECT IF(COALESCE(personaltribute, 0) = 1, 'on', 'off') FROM p
 pt_now="$(sql "$(py parallax_eqemu.eradata.personaltribute check-sql "${pt_state:-off}")")"
 check "personaltribute: switch ${pt_state:-off}, tribute masters and benefit items match ($(found "${pt_now:-}" problems))" \
     count_is "${pt_now:-}" 0
+# parcel merchant at every bank: never set = untouched (nothing to check). The state read and both commands of the
+# check pipeline must succeed, or it fails (codex-review-parcels3 finding 3).
+if pb_state="$(sql "$(py parallax_eqemu.eradata.parcelbank state-sql)")" && [[ "$pb_state" =~ ^(on|off|untouched)$ ]]; then
+    if [ "$pb_state" = untouched ]; then
+        echo "NOTE  parcelbank untouched: the switch was never set, so no era run placed bank parcel merchants"
+    else
+        pb_now="$(set -o pipefail; py parallax_eqemu.eradata.parcelbank check-sql "$pb_state" | sql_in)" || pb_now=""
+        check "parcelbank: switch $pb_state (with parcels), the bank parcel merchants and cshome's Quartermaster match ($(found "$pb_now" problems))" \
+            count_is "$pb_now" 0
+    fi
+else
+    check "parcelbank: switch state readable (got '${pb_state:-nothing}')" false
+fi
 echo "== AA switches (later AAs, granted AAs, player UI)"
 aa_states="$(sql "$(py parallax_eqemu.eradata.aaswitch states-sql)")"
 aa_now="$(sql "$(py parallax_eqemu.eradata.aaswitch check-sql "${aa_states:-}")")"
@@ -410,10 +425,22 @@ echo "== mercs a (Tessa in PoK, rules MercsA:SystemOn/HiringPoK/RolePolicy from 
 if [ "$(sql "SELECT COUNT(*) FROM parallax_steps_on WHERE step = 'mercs_a'")" != 1 ] \
         || [ "$(sql "SELECT COUNT(*) FROM parallax_steps_off WHERE step = 'mercs_a'")" = 1 ]; then
     echo "NOTE  mercs_a step is not allowed on this server, or undone (\`bin/parallax-eqemu mercs-a --host H allow\` turns it on)"
-    ma_now="$(sql "$(py parallax_eqemu.eradata.mercs_a off-check-sql)")"
+    if ! ma_now="$(mysql -N "$DB" -e "$(py parallax_eqemu.eradata.mercs_a off-check-sql)" 2>&1)"; then
+        printf 'Mercs A check SQL error: %s\n' "$ma_now"
+        ma_now=""
+    fi
     check "mercs a off: no MercsA rule on, no Tessa rows (found ${ma_now:-?})" count_is "${ma_now:-}" 0
 else
-    ma_now="$(sql "$(py parallax_eqemu.eradata.mercs_a check-sql)")"
+    ma_query=check-sql
+    if [[ "$(cat "$SERVER_DIR/PARALLAX_BUILD" 2>/dev/null)" = b8f69abe3acf5533280a46ebf64782dca96682fb97d1dae623ddef9456538c9e ]]; then
+        ma_query=barter-check-sql
+    elif [[ "$(cat "$SERVER_DIR/PARALLAX_BUILD" 2>/dev/null)" = 96337de24b0e9242bb41ab749bb5b165cd42c63f23e3c570a83decf3710d796b ]]; then
+        ma_query=build2-check-sql
+    fi
+    if ! ma_now="$(mysql -N "$DB" -e "$(py parallax_eqemu.eradata.mercs_a "$ma_query")" 2>&1)"; then
+        printf 'Mercs A check SQL error: %s\n' "$ma_now"
+        ma_now=""
+    fi
     ma_state="$(sql "$(py parallax_eqemu.eradata.mercs_a status-sql)" | tr '\t' ' ')"
     check "mercs a: the rules as the switches say, Tessa in PoK only with the root on, enough NPC buff slots for the root (${ma_state:-?}; found ${ma_now:-?})" \
         count_is "${ma_now:-}" 0

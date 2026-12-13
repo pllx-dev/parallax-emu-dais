@@ -23,7 +23,7 @@ def main(argv=None):
     era.add_argument("era", nargs="?", type=int, choices=range(7))
     era.add_argument("--force", action="store_true")
     toggle = commands.add_parser("switch", parents=[target])
-    toggle.add_argument("name", help="era content category or throne, parcels, boats, banners, guildbank, personaltribute, hott, extras.gd_pom_castle")
+    toggle.add_argument("name", help="era content category or mercs_a, mercs_a.<switch>, parcelbank, throne, parcels, boats, banners, guildbank, personaltribute, hott, extras.gd_pom_castle")
     toggle.add_argument("state", choices=("on", "off"))
     toggle.add_argument("--force", action="store_true")
     zone = commands.add_parser("time-zone", parents=[target])
@@ -53,7 +53,14 @@ def main(argv=None):
             raise ValueError("set the era before changing switches")
         if args.name in ("extras.gd_pom_castle", "gd_pom_castle"):
             switches = {"GD_POM_CASTLE": args.state}
-        elif args.name in ("throne", "parcels", "boats", "banners", "guildbank", "personaltribute", "hott"):
+        elif args.name == "mercs_a":
+            switches = {"MERCS_STEP": args.state}
+        elif args.name.startswith("mercs_a."):
+            name = args.name.partition(".")[2]
+            if name not in ("root", "system", "hiring_pok", "autonomy", "cleric", "auto_roles", "enchanter", "shaman", "rogue"):
+                raise ValueError("unknown Mercs switch")
+            switches = {"MERCS_A": ("root" if name == "system" else name) + "=" + args.state}
+        elif args.name in ("throne", "parcels", "parcelbank", "boats", "banners", "guildbank", "personaltribute", "hott"):
             switches = {args.name.upper(): args.state}
         else:
             setting = f"{args.name}={args.state}"

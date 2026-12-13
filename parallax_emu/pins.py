@@ -16,10 +16,10 @@ PERL_MODULES = [
     "JSON", "List::Util", "Module::Refresh", "Net::Telnet", "Switch",
 ]
 # The ToB server build every edition runs, and per template edition its template release and manifest sha256.
-TOB_RELEASE = "vendor-eqemu-tob-58188e2b8"
-TOB_ASSET = "parallax-58188e2b8.tar.gz"
-TOB_SHA256 = "c651524be123ddd798fe560c9f4649af5ad9ea1759af43876046572b152140eb"
-EDITION_TEMPLATES = {'classic-pop': ('classic-pop-v7', '7b620f684b00b6c58d76dc2f5948b795b84c96d31046174bed0555c5f61dd066'), 'parallax-ldon': ('parallax-ldon-v7', 'ef3b922ca9d8e1ef0446beebd0a08584a4c261d883517f6fc38b659b206f28f2')}
+TOB_RELEASE = "vendor-eqemu-tob-f0cd101a3"
+TOB_ASSET = "parallax-f0cd101a3.tar.gz"
+TOB_SHA256 = "9886996ab1ec10b7fdb3f3edf50f40e6cfc5ec4792b3db411b872b8c171fb638"
+EDITION_TEMPLATES = {'classic-pop': ('classic-pop-v8', '3fc891859822a0f76af4b3a057bda89542a90c0fa0120d0028109c43ea4c550c'), 'parallax-ldon': ('parallax-ldon-v8', 'a51ca4fce5a2b38009de86b59f182cae55529c1d25a8dd57081200b4225ab483')}
 
 # Loaded by `features` only while their table is missing (they start with DROP TABLE), pinned to the server's tag.
 FEATURE_SQL = {

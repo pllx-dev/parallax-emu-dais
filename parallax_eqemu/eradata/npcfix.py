@@ -140,6 +140,27 @@ def _edited(table: str, alias: str, column: str) -> str:
             f"AND h.column_name = '{column}')")
 
 
+PARCELS_TITLES, PARCELS = "parallax_parcelbank_titles", "Parcels"
+
+
+def _parcels(alias: str) -> str:
+    """The parcelbank switch's title on an NPC its ledger holds (claude-parcels, 2026-12-04; coordinator option A):
+    npcfix's apply, check and undo leave it alone while it reads 'Parcels'."""
+    return (f"EXISTS (SELECT 1 FROM {PARCELS_TITLES} p WHERE p.npc_id = {alias}.id AND p.name = {alias}.name AND "
+            f"{alias}.lastname = '{PARCELS}')")
+
+
+def _parcels_handover() -> str:
+    """npcfix undo while parcels are on: the parcels ledger's value before (vanilla's title, which npcfix wrote) becomes
+    npcfix's recorded value, so a later parcels OFF ends where this undo means. A hand edit and an original that is not
+    npcfix's title are left alone."""
+    return (f"UPDATE {PARCELS_TITLES} SET original = (SELECT o.value FROM {TITLES} o WHERE o.id = {PARCELS_TITLES}.npc_id) "
+            f"WHERE EXISTS (SELECT 1 FROM npc_types n JOIN {STAGE} s ON s.id = n.id AND s.name = n.name JOIN {TITLES} o "
+            f"ON o.id = n.id WHERE n.id = {PARCELS_TITLES}.npc_id AND n.name = {PARCELS_TITLES}.name AND "
+            f"n.lastname = '{PARCELS}' AND {PARCELS_TITLES}.original = s.lastname AND NOT "
+            f"{_edited('npc_types', 'n', 'lastname')});")
+
+
 def _load(table: str, rows: list[tuple]) -> list[str]:
     lines = [f"DELETE FROM {table};"]
     for start in range(0, len(rows), CHUNK):
@@ -172,7 +193,7 @@ def apply_sql() -> str:
     lines.append(f"INSERT IGNORE INTO {TITLES} (id, value) SELECT n.id, n.lastname FROM {_JOIN} WHERE n.lastname = '' "
                  f"AND NOT {_edited('npc_types', 'n', 'lastname')};")
     lines.append(f"UPDATE {_JOIN} JOIN {TITLES} o ON o.id = n.id SET n.lastname = s.lastname "
-                 f"WHERE NOT {_edited('npc_types', 'n', 'lastname')};")
+                 f"WHERE NOT {_edited('npc_types', 'n', 'lastname')} AND NOT {_parcels('n')};")
     lines += _retitle_apply()
     for spawn, values in sorted(SPOTS.items()):
         for column, value in values.items():
@@ -195,6 +216,7 @@ def undo_sql() -> str:
                          f"SET t.{column} = o.value WHERE t.id = {spawn} AND ABS(t.{column} - ({value})) < 0.01 AND NOT "
                          f"{_edited('spawn2', 't', column)};")
     lines.append(f"{_start_move(RANGER_START_NEW, RANGER_START_OLD)};")
+    lines.append(_parcels_handover())
     lines += [f"DELETE FROM {TITLES};", f"DELETE FROM {SPOTS_TABLE};",
               f"INSERT IGNORE INTO parallax_steps_off (step) VALUES ('{STEP}');"]
     return "\n".join(lines) + "\n"
@@ -211,11 +233,11 @@ def _spot_misses() -> str:
 
 def check_sql() -> str:
     """One count (must be 0): a listed NPC (same id and name) still untitled, a title we wrote that is not vanilla's
-    (a hand edit excused), a spot not at the owner's numbers (a hand edit excused)."""
+    (a hand edit, or the parcelbank switch's 'Parcels' on an NPC its ledger holds, excused), a spot not at the owner's numbers (a hand edit excused)."""
     return ("SELECT /* npcfix-check */ "
             f"(SELECT COUNT(*) FROM {_JOIN} WHERE n.lastname = '' AND NOT {_edited('npc_types', 'n', 'lastname')}) + "
             f"(SELECT COUNT(*) FROM {_JOIN} JOIN {TITLES} o ON o.id = n.id WHERE n.lastname <> s.lastname AND NOT "
-            f"{_edited('npc_types', 'n', 'lastname')}) + "
+            f"{_edited('npc_types', 'n', 'lastname')} AND NOT {_parcels('n')}) + "
             f"({len(load_titles())} - (SELECT COUNT(*) FROM {STAGE})) + "
             f"(SELECT COUNT(*) FROM npc_types n WHERE n.id IN ({', '.join(map(str, sorted(RETITLE)))}) AND "
             f"n.name = {_case(0)} AND n.lastname <> {_case(2)} AND NOT {_edited('npc_types', 'n', 'lastname')}) + "

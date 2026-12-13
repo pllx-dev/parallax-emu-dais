@@ -707,6 +707,11 @@ ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS banners TINYINT NULL;
 ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS mercs_a TINYINT NULL;
 ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS mercs_a_hiring_pok TINYINT NULL;
 ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS mercs_a_autonomy TINYINT NULL;
+ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS mercs_a_cleric TINYINT NULL;
+ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS mercs_a_auto_roles TINYINT NULL;
+ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS mercs_a_enchanter TINYINT NOT NULL DEFAULT 0;
+ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS mercs_a_shaman TINYINT NOT NULL DEFAULT 0;
+ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS mercs_a_rogue TINYINT NOT NULL DEFAULT 0;
 -- Target of Target for every character (hott.py, owner 2026-11-23; server:hott:1, NULL = on): the switch, the highest
 -- character id when it came on (characters above it got HoTT from Character:GrantHoTTOnCreate), and the characters it
 -- granted HoTT to (only these lose it when the switch goes off)
@@ -716,6 +721,25 @@ ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS hott_since INT UNSIGNED NUL
 ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS guildbank TINYINT NULL;
 -- personal tribute open early (personaltribute.py, owner 2026-12-01; NULL = off): the city and PoK tribute masters
 ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS personaltribute TINYINT NULL;
+-- parcel merchant at every bank (parcelbank.py, owner design 2026-12-03; NULL = untouched until set explicitly, then
+-- on only with parcels on)
+ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS parcelbank TINYINT NULL;
+-- parcelbank's ledger: every row it created (npc_types/spawngroup: id, 0, name; spawnentry: group, npc, ''; spawn2: id,
+-- group, zone; merchantlist: 3363000, slot, ''), and cshome Quartermaster's is_parcel_merchant before it first wrote it
+CREATE TABLE IF NOT EXISTS parallax_parcelbank_owned (
+  table_name VARBINARY(16) NOT NULL, k1 BIGINT NOT NULL, k2 BIGINT NOT NULL, ident VARBINARY(200) NOT NULL,
+  PRIMARY KEY (table_name, k1, k2)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS parallax_parcelbank_originals (
+  npc_id INT NOT NULL PRIMARY KEY, name VARBINARY(64) NOT NULL, original TINYINT NOT NULL
+) ENGINE=InnoDB;
+-- exact (binary) identities in a ledger made by an earlier definition too (codex-review-parcels3 finding 5)
+ALTER TABLE parallax_parcelbank_owned MODIFY table_name VARBINARY(16) NOT NULL, MODIFY ident VARBINARY(200) NOT NULL;
+ALTER TABLE parallax_parcelbank_originals MODIFY name VARBINARY(64) NOT NULL;
+-- parcelbank's titles: each existing parcel merchant's lastname before it first titled it "Parcels" (NULL kept)
+CREATE TABLE IF NOT EXISTS parallax_parcelbank_titles (
+  npc_id INT NOT NULL PRIMARY KEY, name VARBINARY(64) NOT NULL, original VARBINARY(64) NULL
+) ENGINE=InnoDB;
 -- AA switches (aaswitch.py, owner 2026-11-23): one row per switched AA (no row: its default)
 CREATE TABLE IF NOT EXISTS parallax_aa_switches (
   name VARCHAR(48) NOT NULL PRIMARY KEY,
@@ -920,6 +944,22 @@ CREATE TABLE IF NOT EXISTS parallax_npcfix_retitled (
 -- Manual hot zones: desired state is OFF; installer opt-in is separate.
 
 ALTER TABLE parallax_server ADD COLUMN IF NOT EXISTS hotzones TINYINT NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS parallax_operation_log (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ event_id VARCHAR(128) NOT NULL UNIQUE,
+ operation_id VARCHAR(64) NOT NULL,
+ at DATETIME(6) NOT NULL,
+ kind VARCHAR(48) NOT NULL,
+ feature VARCHAR(128) NOT NULL,
+ actor VARCHAR(128) NOT NULL,
+ result VARCHAR(32) NOT NULL,
+ summary VARCHAR(1024) NOT NULL,
+ backup_path VARCHAR(512) NOT NULL,
+ build_json TEXT NOT NULL,
+ provenance VARCHAR(255) NOT NULL,
+ change_json TEXT NOT NULL,
+ INDEX operation_time (at), INDEX operation_parent (operation_id)
+);
 CREATE TABLE IF NOT EXISTS parallax_hotzones_config (
  id TINYINT PRIMARY KEY, mode VARCHAR(16) NOT NULL DEFAULT 'manual', zone_ids JSON NOT NULL,
  bonus_percent INT NOT NULL DEFAULT 75, revision BIGINT NOT NULL DEFAULT 0

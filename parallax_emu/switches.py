@@ -40,6 +40,8 @@ COLUMNS = {
     "froglok_home": ("pok", "gukta", None), "switch_off_chars": ("keep", "lock", None),
     "research_vendor": FLAG, "woodelf_beastlord": FLAG, "froglok_monk": FLAG, "beastlord": FLAG, "pok_all": FLAG,
     "boats": FLAG, "banners": FLAG, "mercs_a": FLAG, "mercs_a_hiring_pok": FLAG, "mercs_a_autonomy": FLAG,
+    "parcelbank": FLAG, "mercs_a_cleric": FLAG, "mercs_a_auto_roles": FLAG,
+    "mercs_a_enchanter": (0, 1), "mercs_a_shaman": (0, 1), "mercs_a_rogue": (0, 1),
     "hott": FLAG, "guildbank": FLAG, "personaltribute": FLAG,
     "dais_buttons": FLAG, "gd_pom_castle": FLAG, "hotzones": (0, 1),
 }

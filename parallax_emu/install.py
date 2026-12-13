@@ -105,7 +105,7 @@ def install_on_host(host, args, db_password, panel_password, *, where):
     if len(packs) != 1:
         raise ValueError("the public template must pin one era-pack-vN.tar.zst asset")
     include, exclude = checkout.rules((ROOT / "deploy/public/files.txt").read_text())
-    runtime = [p for p in checkout.tracked_files(str(ROOT), ("parallax_emu", "parallax_eqemu", "remote"))
+    runtime = [p for p in checkout.tracked_files(str(ROOT), ("parallax_emu", "parallax_eqemu", "remote", "bin/parallax-hotzones"))
                if checkout.selected(p, include, exclude)]
     with tempfile.TemporaryDirectory() as work:
         data = unpack_data(source / packs[0], Path(work))

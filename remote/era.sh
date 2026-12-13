@@ -10,6 +10,8 @@
 #      GUILDBANK=on|off (optional; guild bank in PoK, parallax_server.guildbank; unset keeps it, NULL = off),
 #      PERSONALTRIBUTE=on|off (optional; personal tribute open early, parallax_server.personaltribute; unset keeps it,
 #      NULL = off),
+#      PARCELBANK=on|off (optional; parcel merchant at every bank, parallax_server.parcelbank; unset keeps it, NULL = untouched;
+#      placed only while the parcels switch is on too),
 #      AA_SWITCHES="name=on|off ..." (optional; AA switches, parallax_aa_switches; names not given keep theirs),
 #      MERCS_A="root=on|off hiring_pok=on|off autonomy=on|off ..." (optional; the Mercs A switches, parallax_server;
 #      names not given keep theirs, NULL = off),
@@ -38,6 +40,7 @@ case "${GD_POM_CASTLE:-}" in ""|on|off) ;; *) echo "GD_POM_CASTLE must be on or 
 case "${HOTT:-}" in ""|on|off) ;; *) echo "HOTT must be on or off; nothing changed"; exit 2 ;; esac
 case "${GUILDBANK:-}" in ""|on|off) ;; *) echo "GUILDBANK must be on or off; nothing changed"; exit 2 ;; esac
 case "${PERSONALTRIBUTE:-}" in ""|on|off) ;; *) echo "PERSONALTRIBUTE must be on or off; nothing changed"; exit 2 ;; esac
+case "${PARCELBANK:-}" in ""|on|off) ;; *) echo "PARCELBANK must be on or off; nothing changed"; exit 2 ;; esac
 [[ "${SWITCHES:-}" =~ ^([a-z-]+=(era|on|off))?(\ [a-z-]+=(era|on|off))*$ ]] \
     || { echo "SWITCHES must be category=era|on|off separated by spaces, not '${SWITCHES:-}'; nothing changed"
          exit 2; }
@@ -465,6 +468,17 @@ bn_off="$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.banners off-sql)"
 # with her script while the step and the root are on; opt-in (`bin/parallax-eqemu mercs-a --host H allow`), all false
 # and no Tessa otherwise. Applied after the switches are stored. The engine's contracts/operations/bots/kit are never touched.
 mercs_a_off="$(step_off mercs_a)" || { echo "could not read parallax_steps_on/off; nothing changed"; exit 2; }
+case "${MERCS_STEP:-}" in
+    on) mercs_a_off=0 ;;
+    off) mercs_a_off=1 ;;
+    "") ;;
+    *) echo "MERCS_STEP must be on or off"; exit 2 ;;
+esac
+if [ "$mercs_a_off" = 0 ]; then
+    [ "$(cat "$SERVER_DIR/PARALLAX_BUILD")" = "9886996ab1ec10b7fdb3f3edf50f40e6cfc5ec4792b3db411b872b8c171fb638" ] || { echo "Mercs requires the matching public engine"; exit 2; }
+elif [ -n "${MERCS_A:-}" ]; then
+    echo "Enable the mercs_a step before setting its switches"; exit 2
+fi
 if [ "$mercs_a_off" = 0 ]; then ma_cmd=apply-sql; else ma_cmd=off-sql; fi
 ma_after="$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.mercs_a "$ma_cmd")" \
     || { echo "mercs_a $ma_cmd failed; nothing changed"; exit 2; }
@@ -528,6 +542,31 @@ if ! pt_on="$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.personaltribut
     || ! pt_off="$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.personaltribute off-sql)"; then
     echo "personaltribute sql failed; nothing changed"; exit 2
 fi
+# Parcel merchant at every bank (parallax_eqemu/eradata/parcelbank.py; owner design 2026-12-03): both states' SQL now
+if ! pb_on="$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.parcelbank on-sql)" \
+    || ! pb_off="$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.parcelbank off-sql)"; then
+    echo "parcelbank sql failed; nothing changed"; exit 2
+fi
+# the state this run applies: the switch asked for, else the stored one, and parcels likewise. Never set (NULL) and
+# not asked for = untouched: no preflight and no rows, so it can't block an unrelated era run (coordinator ruling on
+# codex-review-parcels3 finding 1). Once set, the refusal (review codex-review-parcels-20261204T024944Z): rows at its
+# keys it does not own, a changed bank anchor (on) or an edited owned row (off) stop the run here, before anything
+# changes. Each stream checks again as its first statement.
+pb_value=""; case "${PARCELBANK:-}" in on) pb_value=1 ;; off) pb_value=0 ;; esac
+pc_value=""; case "${PARCELS:-}" in on) pc_value=1 ;; off) pc_value=0 ;; esac
+pb_state="$(mysql -N "$db" -e "$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.parcelbank state-sql "${pb_value:--}" "${pc_value:--}")")" \
+    || { echo "could not read the parcelbank state; nothing changed"; exit 2; }
+case "$pb_state" in on|off|untouched) ;; *) echo "could not read the parcelbank state (got '$pb_state'); nothing changed"; exit 2 ;; esac
+if [ "$pb_state" != untouched ]; then
+    pb_conflicts="$(mysql -N "$db" -e "$(PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.parcelbank conflicts-sql "$pb_state")")" \
+        || { echo "could not read the parcelbank conflicts; nothing changed"; exit 2; }
+    if [ "$pb_conflicts" != 0 ]; then
+        echo "parcelbank $pb_state refused: ${pb_conflicts:-unreadable} conflicting rows (foreign rows at its ids or list, a changed bank spawn, or an edited row to remove); nothing changed"
+        exit 2
+    fi
+fi
+pb_switch=""
+[ -n "$pb_value" ] && pb_switch="$(printf 'UPDATE parallax_server SET parcelbank = %s WHERE id = 1;' "$pb_value")"
 # AA switches (parallax_eqemu/eradata/aaswitch.py; owner 2026-11-23): names checked now, applied after the stop
 if [ -n "${AA_SWITCHES:-}" ] && ! PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.aaswitch parse "$AA_SWITCHES"; then
     echo "AA_SWITCHES not valid (above); nothing changed"; exit 2
@@ -839,10 +878,19 @@ if [ "$tradeskills_off" = 0 ]; then
     log "tradeskills era $ERA"
     printf '%s\n' "$ts_apply" | apply
 fi
-if [ -n "${PARCELS:-}" ]; then
-    log "parcels switch $PARCELS"
-    parcels_value=0; [ "$PARCELS" = on ] && parcels_value=1
-    mysql "$db" -e "UPDATE parallax_server SET parcels = $parcels_value WHERE id = 1"
+# Parcels and the bank parcel merchants (parcelbank.py): one transaction holds the parcels switch write, the
+# parcelbank switch write (each when asked) and the rows; on only while both are on. It runs before npcflags apply,
+# which reads the parcels switch: a failure here leaves both switches and all rows as they were. If npcflags apply
+# fails after it, the switches and bank merchants are written but the rule/flags are not: verify_era's npcflags
+# check names it, and a rerun of the same era run finishes it (codex-review-parcels2 finding 5).
+[ -n "${PARCELS:-}" ] && log "parcels switch $PARCELS"
+log "parcel merchant at every bank: $pb_state${PARCELBANK:+ (switch $PARCELBANK)}"
+pc_switch=""
+[ -n "$pc_value" ] && pc_switch="$(printf 'UPDATE parallax_server SET parcels = %s WHERE id = 1;' "$pc_value")"
+pb_stream=""; case "$pb_state" in on) pb_stream="$pb_on" ;; off) pb_stream="$pb_off" ;; esac   # untouched: none
+if [ -n "$pc_switch$pb_switch$pb_stream" ] \
+    && ! { for line in "$pc_switch" "$pb_switch" "$pb_stream"; do if [ -n "$line" ]; then printf '%s\n' "$line"; fi; done; } | apply; then
+    echo "parcels/parcelbank $pb_state failed and was rolled back (both switches unchanged); see above"; exit 1
 fi
 if [ "$npcflags_off" = 0 ]; then
     log "npcflags apply"
@@ -963,6 +1011,10 @@ else
 fi
 printf '%s\n' "$bn_after" | apply
 PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.banners quest --quests "$SERVER_DIR/quests" --state "$bn_state"
+case "${MERCS_STEP:-}" in
+    on) printf "%s\n" "DELETE FROM parallax_steps_off WHERE step='mercs_a';" "INSERT IGNORE INTO parallax_steps_on (step) VALUES ('mercs_a');" | apply ;;
+    off) printf "%s\n" "DELETE FROM parallax_steps_on WHERE step='mercs_a';" "INSERT IGNORE INTO parallax_steps_off (step) VALUES ('mercs_a');" | apply ;;
+esac
 if [ -n "${MERCS_A:-}" ]; then
     log "mercs a switches $MERCS_A"
     PYTHONPATH="$PKG" python3 -m parallax_eqemu.eradata.mercs_a switch-sql "$MERCS_A" | apply
