@@ -44,6 +44,7 @@ parallax_eqemu/sqlsafe.py
 parallax_eqemu/hotzones_auth.py
 parallax_eqemu/hotzones_command.py
 parallax_eqemu/hotzones_journal.py
+parallax_eqemu/hotzones_probe.py
 parallax_eqemu/hotzones_local.py
 parallax_eqemu/hotzones_native.py
 parallax_eqemu/hotzones_provider.py

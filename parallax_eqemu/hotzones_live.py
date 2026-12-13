@@ -23,9 +23,9 @@ def console_port(server_dir):
   raise ValueError('native IPv4 world console is disabled or misconfigured')
  return int(raw)
 
-CONFIG = Path("/etc/parallax-eqemu/hotzones.json")
+CONFIG = binding.CONFIG
 SYSTEMD = Path("/etc/systemd/system")
-STATE_DIR = "/var/lib/parallax-eqemu/hotzones"
+STATE_DIR = binding.STATE_DIR
 SERVER_DIR = "/home/eqemu/server"
 PACKAGE_DIR = "/opt/parallax-eqemu"
 TIMER = "parallax-hotzones.timer"

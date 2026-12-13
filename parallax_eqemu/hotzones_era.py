@@ -36,7 +36,7 @@ def apply(server,database,config_path,systemd,repository,*,owner_uid=0):
 def main(argv=None):
     parser=argparse.ArgumentParser();parser.add_argument('action',choices=('preflight','apply'))
     parser.add_argument('--server-dir',required=True);parser.add_argument('--database',required=True)
-    parser.add_argument('--config',default=os.environ.get('HOTZONES_CONFIG','/etc/parallax-eqemu/hotzones.json'))
+    parser.add_argument('--config',default=os.environ.get('HOTZONES_CONFIG',str(binding.CONFIG)))
     parser.add_argument('--systemd-dir',default=os.environ.get('HOTZONES_SYSTEMD_DIR','/etc/systemd/system'));args=parser.parse_args(argv)
     try:
         action=prepare if args.action=='preflight' else apply

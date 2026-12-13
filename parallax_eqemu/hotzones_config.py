@@ -3,6 +3,10 @@ import json,os,re,stat
 from pathlib import Path
 from parallax_eqemu.hotzones_db import identifier
 
+CONTAINER = Path('/.dockerenv').exists() or Path('/usr/local/lib/parallax/parallax_unitd.py').is_file()
+CONFIG = Path('/opt/parallax-hotzones/hotzones.json' if CONTAINER else '/etc/parallax-eqemu/hotzones.json')
+STATE_DIR = '/opt/parallax-hotzones/state' if CONTAINER else '/var/lib/parallax-eqemu/hotzones'
+
 PATHS=('server_dir','package_dir','state_dir','dais_executable','world_executable','zone_executable')
 IDS=('dais_uid','server_uid','server_gid')
 FIELDS={'format','install_id','game_database','auth_database','dais_unit','world_port','dais_port','write_capability',*PATHS,*IDS}

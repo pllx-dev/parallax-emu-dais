@@ -76,7 +76,8 @@ class ZoneProcessIdentity:
 
 
 class WorldCensus:
-    def __init__(self, read_world, process_identity, instance_version, *, clock=None):
+    def __init__(self, read_world, process_identity, instance_version, *, clock=None, batch=None):
+        self.batch = batch
         self.read_world,self.process_identity,self.instance_version=read_world,process_identity,instance_version
         self.clock=clock or (lambda:datetime.now(timezone.utc))
 
@@ -96,11 +97,18 @@ class WorldCensus:
             pids.add(pid);instances.add((zone,instance));rows.append((pid,zone,instance))
         return sorted(rows)
 
+    def _ticks(self, rows):
+        pids = [row[0] for row in rows]
+        ticks = self.batch(pids) if self.batch else [self.process_identity(pid) for pid in pids]
+        if len(ticks) != len(pids):
+            raise ValueError('incomplete zone process identities')
+        return ticks
+
     def capture(self):
         try:
             started=_aware(self.clock());rows=self._rows(self.read_world());processes=[]
-            for pid,zone,instance in rows:
-                tick=self.process_identity(pid)
+            ticks = self._ticks(rows)
+            for (pid,zone,instance), tick in zip(rows, ticks):
                 if type(tick) is not int or tick<=0:return None
                 version=0
                 if instance:
@@ -110,7 +118,7 @@ class WorldCensus:
                     version=record['version']
                 processes.append({'pid':pid,'start_tick':tick,'zone_id':zone,'instance_id':instance,'version':version,'booting':False})
             if self._rows(self.read_world())!=rows:return None
-            if any(self.process_identity(row['pid'])!=row['start_tick'] for row in processes):return None
+            if self._ticks(rows) != ticks:return None
             if not 0<=(_aware(self.clock())-started).total_seconds()<=15:return None
             return {'at_utc':started.isoformat().replace('+00:00','Z'),'processes':processes}
         except (OSError,ValueError,TypeError,RuntimeError,KeyError):

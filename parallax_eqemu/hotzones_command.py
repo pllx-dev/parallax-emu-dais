@@ -19,7 +19,10 @@ from parallax_eqemu.hotzones_worker import Worker
 from parallax_eqemu.hotzones_world import ZoneProcessIdentity,WorldCensus
 from parallax_eqemu.hotzones_contract import decode_request
 
-CONFIG=Path('/etc/parallax-eqemu/hotzones.json')
+from parallax_eqemu.hotzones_probe import GameProbe
+from parallax_eqemu.timezone import desired, validate_zone
+
+CONFIG=binding.CONFIG
 SYSTEMD=Path('/etc/systemd/system')
 
 
@@ -86,21 +89,51 @@ def backup_for(config,*,runner=None):
     return paths[0]
 
 
+def scheduler_zone(operator_zone):
+    if operator_zone is not None:
+        return validate_zone(operator_zone)
+    try:
+        zone = subprocess.check_output(
+            ['timedatectl', 'show', '--property=Timezone', '--value'],
+            text=True, timeout=5, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.SubprocessError):
+        zone = ''
+    if not zone:
+        zone = os.environ.get('TZ', '').removeprefix(':')
+    if not zone:
+        zone = str(Path('/etc/localtime').resolve(strict=True).relative_to('/usr/share/zoneinfo'))
+    return validate_zone(zone)
+
+
 def compose(config,config_path,systemd,action):
     binding.game_binding(config)
     sql=SQL(config['game_database']);repository=Repository(sql)
     auth_repository=Repository(SQL(config['auth_database']))
     server=Path(config['server_dir']);package=Path(config['package_dir'])
-    world=WorldAPI(config['world_port'],WorldListener(server,config['world_executable'],config['server_uid'],config['world_port']))
+    batch = None
+    if binding.CONTAINER:
+        probe = GameProbe(config['server_uid'], config['server_gid'])
+        if config['dais_uid'] != config['server_uid']:
+            raise ValueError('container service account mismatch')
+        def listener():
+            return probe.world(server, config['world_executable'], config['world_port'])
+        def batch(pids):
+            return probe.zones(server, config['zone_executable'], pids)
+        def panel():
+            return probe.dais(config['dais_unit'], config['dais_port'], config['dais_executable'])
+    else:
+        listener = WorldListener(server,config['world_executable'],config['server_uid'],config['world_port'])
+        panel = SystemdDaisListener(config['dais_unit'],config['dais_port'],config['dais_executable'],config['dais_uid'])
+    world=WorldAPI(config['world_port'], listener)
     def instance(number):
         rows=sql.execute("SELECT JSON_OBJECT('zone_id',zone,'version',version) FROM instance_list WHERE id=?",(number,))
         return rows[0] if len(rows)==1 else None
-    census=WorldCensus(world.zones,ZoneProcessIdentity(config['zone_executable'],server,config['server_uid']),instance)
+    census=WorldCensus(world.zones,ZoneProcessIdentity(config['zone_executable'],server,config['server_uid']),instance,batch=batch)
     fingerprint=lambda:package_digest(package)
     installed=lambda:hotzones_install.verify(config_path,config,systemd)
     allowed=lambda:local_install(config, repository)
     native=NativeState(repository,config,census,allowed_host=allowed,package=fingerprint,observer_ready=installed)
-    session=DaisSession(config['dais_port'],auth_repository.admin_user,verify_listener=SystemdDaisListener(config['dais_unit'],config['dais_port'],config['dais_executable'],config['dais_uid']))
+    session=DaisSession(config['dais_port'],auth_repository.admin_user,verify_listener=panel)
     caller=Caller(session,config['dais_uid'],stream=sys.stdin) if action in ('preview','confirm') else None
     lease=PowerLease(server/'pllx-power.lock',config['server_uid'],config['server_gid'])
     def backup():
@@ -120,7 +153,7 @@ def compose(config,config_path,systemd,action):
         return guard_problem(role=role,buttons=state['buttons'],capability=state['capability'],allowed_host=state['allowed_host'],players=world.players(),busy=False)
     def time_zone():
         # Host-local scheduler calendar; structured observations remain UTC.
-        return subprocess.check_output(['timedatectl','show','--property=Timezone','--value'],text=True,timeout=5).strip()
+        return scheduler_zone(desired(config['game_database']))
     worker=Worker(repository,native,world,journal,lease,guard,time_zone=time_zone)
     return SimpleNamespace(controller=controller,worker=worker)
 
