@@ -37,6 +37,12 @@ import time
 SOCKET = os.environ.get("PARALLAX_SWITCHD_SOCKET", "/srv/parallax/switch/switch.sock")
 AUDIT = os.environ.get("PARALLAX_SWITCHD_AUDIT", "/srv/parallax/switchd/audit.log")
 CONTAINER = "parallax-game"
+DB_CONTAINER = "parallax-db"
+GUARD_INTERVAL = 5.0       # the db-network guard: probe every 5 s,
+GUARD_FAILS = 3            # act after 3 failed probes in a row (15 s),
+GUARD_COOLDOWN = 60.0      # not more than once a minute,
+GUARD_PER_HOUR = 3         # nor more than 3 times an hour (a restart that does not cure it is not repeated forever)
+_TCP_PROBE = "exec 3<>/dev/tcp/127.0.0.1/3306"
 DOCKER = "/usr/bin/docker"
 HELPER = "/opt/parallax-eqemu/bin/parallax-switch"
 EQEMU_UID = 1000
@@ -383,8 +389,71 @@ def serve_connection(broker: Broker, connection: socket.socket) -> None:
             pass
 
 
+def _running(name: str, run=subprocess.run) -> bool:
+    done = run([DOCKER, "inspect", "--format", "{{.State.Running}}", name], capture_output=True, text=True,
+               timeout=10, check=False)
+    return done.returncode == 0 and done.stdout.strip() == "true"
+
+
+def _tcp_ok(name: str, run=subprocess.run) -> bool:
+    try:
+        return run([DOCKER, "exec", name, "bash", "-c", _TCP_PROBE], capture_output=True, timeout=10,
+                   check=False).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+class NetGuard:
+    """The game container joins the db container's network namespace (compose `network_mode: service:db`). When the db
+    restarts (an OOM kill, a crash, an upgrade) it gets a new namespace and the game keeps the old one: the database socket
+    volume still answers, so every healthcheck passes, but 127.0.0.1:3306 is refused for the world, zones and the Dais.
+    This restarts the game container (never the db, never a stopped game) when the db answers on TCP inside its own
+    namespace, the game's does not, and that has held for GUARD_FAILS probes. The only commands: docker inspect/exec/restart
+    on the two fixed container names."""
+
+    def __init__(self, run=subprocess.run, clock=time.monotonic, log=lambda **_: None):
+        self.run, self.clock, self.log = run, clock, log
+        self.fails, self.restarted = 0, []
+
+    def step(self) -> str:
+        if not (_running(DB_CONTAINER, self.run) and _running(CONTAINER, self.run)):
+            self.fails = 0
+            return "idle"
+        if _tcp_ok(DB_CONTAINER, self.run) and not _tcp_ok(CONTAINER, self.run):
+            self.fails += 1
+        else:
+            self.fails = 0
+            return "ok"
+        if self.fails < GUARD_FAILS:
+            return "suspect"
+        now = self.clock()
+        self.restarted = [t for t in self.restarted if now - t < 3600.0]
+        if self.restarted and now - self.restarted[-1] < GUARD_COOLDOWN:
+            return "cooling"
+        if len(self.restarted) >= GUARD_PER_HOUR:
+            if self.fails == GUARD_FAILS:
+                self.log(event="netguard-gave-up", reason="restarts did not cure it; restart the game container by hand")
+            self.fails = GUARD_FAILS + 1
+            return "capped"
+        self.restarted.append(now)
+        self.fails = 0
+        self.log(event="netguard-restart", reason="the game container lost the database network namespace")
+        done = self.run([DOCKER, "restart", CONTAINER], capture_output=True, timeout=180, check=False)
+        self.log(event="netguard-restarted", exit=done.returncode)
+        return "restarted"
+
+    def loop(self) -> None:
+        while True:
+            try:
+                self.step()
+            except (OSError, subprocess.SubprocessError, ValueError) as error:
+                self.log(event="netguard-error", error=type(error).__name__)
+            time.sleep(GUARD_INTERVAL)
+
+
 def serve(path: str = SOCKET) -> None:
     broker = Broker()
+    threading.Thread(target=NetGuard(log=broker.log).loop, daemon=True).start()
     if os.path.exists(path):
         os.unlink(path)
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)

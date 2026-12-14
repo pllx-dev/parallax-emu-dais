@@ -32,7 +32,7 @@ Before that, once per host:
    PARALLAX_ADVERTISE_ADDRESS=           # what clients are sent to; default the bind IP
    PARALLAX_SHARED_LOGIN=                # empty uses the local login server
    PARALLAX_SHARED_LOGIN_REGISTERED=no   # yes once this world's row is on it (below); firstrun refuses before
-   PARALLAX_MEM_DB=1536m
+   PARALLAX_MEM_DB=2560m                 # MariaDB's limit; its buffer pool is 40% of it (needs 1.5 GiB above the pool)
    PARALLAX_MEM_GAME=5g
    ```
 3. Collect the release files for your edition on the Docker host:

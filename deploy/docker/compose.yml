@@ -32,6 +32,8 @@ services:
     init: true
     security_opt: ["no-new-privileges:true"]
     mem_limit: "${PARALLAX_MEM_DB:?}"
+    # The pool and the limit move together (db_pool in parallax_docker.py): MariaDB needs about a gigabyte above its pool.
+    command: ["--innodb-buffer-pool-size=${PARALLAX_DB_POOL:?}"]
     stop_grace_period: 60s
     environment:
       TZ: "${PARALLAX_TZ:?}"

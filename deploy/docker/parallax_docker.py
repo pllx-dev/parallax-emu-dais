@@ -120,7 +120,7 @@ DEFAULTS = {
     "PARALLAX_ADVERTISE_ADDRESS": "",          # default: the bind IP (or the game bind IP when public, if specific)
     "PARALLAX_SHARED_LOGIN": "",               # optional second login server
     "PARALLAX_SHARED_LOGIN_REGISTERED": "no",  # yes once parallax-eqemu login-preregister wrote this world's row
-    "PARALLAX_MEM_DB": "1536m",
+    "PARALLAX_MEM_DB": "2560m",             # the buffer pool is derived from this (db_pool); see DB_HEADROOM
     "PARALLAX_MEM_GAME": "5g",
 }
 
@@ -132,6 +132,16 @@ def parse_bytes(value: str) -> int:
     if not match:
         raise ValueError(f"not a size: {value!r}")
     return int(match.group(1)) * {"": 1, "k": 1024, "m": 1024 ** 2, "g": 1024 ** 3}[match.group(2)]
+
+
+MIB = 1024 ** 2
+DB_HEADROOM = 1536 * MIB    # what MariaDB needs above its buffer pool: its peak on 14 Dec 2026 was a 512M pool plus ~1.05 GiB of per-query memory
+
+
+def db_pool(limit: str) -> str:
+    """The InnoDB buffer pool that goes with a db memory limit: 40%, at least 256M (2560m -> 1024M). MariaDB's peak is the
+    pool plus about a gigabyte of per-query memory; a 1.5 GiB limit with a 512M pool was OOM-killed on 14 Dec 2026."""
+    return f"{max(256, parse_bytes(limit) * 2 // 5 // MIB)}M"
 
 
 def parse_seconds(value) -> float:
@@ -507,6 +517,7 @@ def render_env(answers: dict, home: str, commit: str | None = None, admin: bool 
         "PARALLAX_GAME_BIND": game,
         "PARALLAX_TZ": answers["PARALLAX_TZ"],
         "PARALLAX_MEM_DB": answers["PARALLAX_MEM_DB"],
+        "PARALLAX_DB_POOL": db_pool(answers["PARALLAX_MEM_DB"]),
         "PARALLAX_MEM_GAME": answers["PARALLAX_MEM_GAME"],
         "PARALLAX_TOB_RELEASE": settings.TOB_RELEASE,
         "PARALLAX_TOB_ASSET": settings.TOB_ASSET,
@@ -1339,6 +1350,42 @@ def _host():
     return DockerHost(f"docker:{GAME_CONTAINER}")
 
 
+def tcp_db_probe(container: str, docker=None) -> bool:
+    """Does 127.0.0.1:3306 answer inside this container? The game shares the db's network namespace; after a db restart the
+    socket volume still works (so the healthchecks pass) while TCP, which the world and the Dais use, is refused."""
+    docker = docker or run
+    return docker(["docker", "exec", container, "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/3306"],
+                  capture_output=True, text=True, timeout=15).returncode == 0
+
+
+def resource_check(docker=None, host_memory: int | None = None) -> list[tuple[bool, str]]:
+    """The db's memory limit covers its buffer pool plus headroom, both containers' limits fit the host, and the game's
+    TCP path to the database works."""
+    docker = docker or run
+    out = []
+    def inspect(name):
+        done = docker(["docker", "inspect", "--format", "{{.HostConfig.Memory}}", name], capture_output=True, text=True)
+        return int(done.stdout.strip() or 0) if done.returncode == 0 else 0
+    db_limit, game_limit = inspect(DB_CONTAINER), inspect(GAME_CONTAINER)
+    pool_done = docker(["docker", "exec", DB_CONTAINER, "mariadb", "-N", "-e", "SELECT @@innodb_buffer_pool_size"],
+                       capture_output=True, text=True)
+    pool = int(float(pool_done.stdout.strip() or 0)) if pool_done.returncode == 0 else 0
+    ok = bool(db_limit and pool and db_limit >= pool + DB_HEADROOM)
+    out.append((ok, f"db memory: limit {db_limit // MIB} MiB, buffer pool {pool // MIB} MiB"
+                    + ("" if ok else f" (the limit must be at least the pool plus {DB_HEADROOM // MIB} MiB; raise PARALLAX_MEM_DB)")))
+    if host_memory is None:
+        with open("/proc/meminfo") as handle:
+            host_memory = int(handle.readline().split()[1]) * 1024
+    fits = bool(db_limit and game_limit and db_limit + game_limit <= host_memory)
+    out.append((fits, f"memory limits: db {db_limit // MIB} + game {game_limit // MIB} MiB of {host_memory // MIB} MiB host RAM"
+                      + ("" if fits else " (lower PARALLAX_MEM_GAME or PARALLAX_MEM_DB)")))
+    db_ok, game_ok = tcp_db_probe(DB_CONTAINER, docker), tcp_db_probe(GAME_CONTAINER, docker)
+    out.append((db_ok and game_ok, "database over TCP from the game container (127.0.0.1:3306)" if db_ok and game_ok else
+                "the game container cannot reach the database over TCP (it holds a stale network namespace after a db restart; "
+                "parallax-switchd restarts it, or run docker restart parallax-game)"))
+    return out
+
+
 def verify(home: str) -> int:
     zone = resolve_answers(load_answers(home))["PARALLAX_TZ"]
     code = installer.verify(_host())
@@ -1353,6 +1400,9 @@ def verify(home: str) -> int:
             print(f"PASS {container} uses {zone} ({done.stdout.strip()})")
     ready, message = buttons_check()
     print(("PASS " if ready else "FAIL ") + message)
+    for good, text in resource_check():
+        print(("PASS " if good else "FAIL ") + text)
+        ready = ready and good
     return code if ready else 1
 
 

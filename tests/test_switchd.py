@@ -184,5 +184,91 @@ class Handling(unittest.TestCase):
         self.assertEqual(reply["exit"], 126)
 
 
+class FakeDocker:
+    """Stands in for the docker CLI: container state and TCP reachability per container, and every restart recorded."""
+    def __init__(self, running=("parallax-db", "parallax-game"), tcp=("parallax-db", "parallax-game")):
+        self.running, self.tcp, self.restarts = set(running), set(tcp), []
+
+    def __call__(self, argv, **kw):
+        cmd = argv[1]
+        name = argv[-1] if cmd in ("inspect", "restart") else argv[2]
+        if cmd == "inspect":
+            return subprocess.CompletedProcess(argv, 0 if name in self.running else 1,
+                                               "true\n" if name in self.running else "", "")
+        if cmd == "restart":
+            self.restarts.append(name)
+            return subprocess.CompletedProcess(argv, 0, b"", b"")
+        if cmd == "exec":
+            return subprocess.CompletedProcess(argv, 0 if name in self.tcp else 1, b"", b"")
+        raise AssertionError(argv)
+
+
+class NetGuard(unittest.TestCase):
+    """The game container shares the db's network namespace; a db restart strands it (healthchecks still pass)."""
+    def guard(self, docker, now=lambda: 1000.0):
+        self.events = []
+        return switchd.NetGuard(run=docker, clock=now, log=lambda **e: self.events.append(e))
+
+    def test_healthy_does_nothing(self):
+        docker = FakeDocker()
+        guard = self.guard(docker)
+        self.assertEqual([guard.step() for _ in range(5)], ["ok"] * 5)
+        self.assertEqual(docker.restarts, [])
+
+    def test_restarts_the_game_after_three_probes_and_only_the_game(self):
+        docker = FakeDocker(tcp=("parallax-db",))
+        guard = self.guard(docker)
+        self.assertEqual([guard.step() for _ in range(3)], ["suspect", "suspect", "restarted"])
+        self.assertEqual(docker.restarts, ["parallax-game"])
+        self.assertEqual([e["event"] for e in self.events], ["netguard-restart", "netguard-restarted"])
+
+    def test_one_blip_resets_the_count(self):
+        docker = FakeDocker(tcp=("parallax-db",))
+        guard = self.guard(docker)
+        guard.step(); guard.step()
+        docker.tcp.add("parallax-game")
+        self.assertEqual(guard.step(), "ok")
+        docker.tcp.discard("parallax-game")
+        self.assertEqual([guard.step() for _ in range(2)], ["suspect", "suspect"])
+        self.assertEqual(docker.restarts, [])
+
+    def test_a_down_database_is_not_the_games_fault(self):
+        docker = FakeDocker(tcp=())              # db answers nothing either: a restart in progress or a real outage
+        guard = self.guard(docker)
+        self.assertEqual([guard.step() for _ in range(6)], ["ok"] * 6)
+        self.assertEqual(docker.restarts, [])
+
+    def test_an_operators_stopped_game_or_db_is_left_alone(self):
+        for running in (("parallax-db",), ("parallax-game",), ()):
+            docker = FakeDocker(running=running, tcp=())
+            guard = self.guard(docker)
+            self.assertEqual([guard.step() for _ in range(5)], ["idle"] * 5)
+            self.assertEqual(docker.restarts, [])
+
+    def test_cooldown_stops_a_restart_loop(self):
+        clock = [1000.0]
+        docker = FakeDocker(tcp=("parallax-db",))
+        guard = self.guard(docker, lambda: clock[0])
+        [guard.step() for _ in range(3)]
+        clock[0] += 10
+        self.assertEqual([guard.step() for _ in range(3)], ["suspect", "suspect", "cooling"])
+        clock[0] += switchd.GUARD_COOLDOWN
+        self.assertEqual(guard.step(), "restarted")        # still stranded after the cooldown: try again
+        self.assertEqual(docker.restarts, ["parallax-game", "parallax-game"])
+
+    def test_three_restarts_an_hour_then_it_gives_up(self):
+        clock = [1000.0]
+        docker = FakeDocker(tcp=("parallax-db",))
+        guard = self.guard(docker, lambda: clock[0])
+        for _ in range(3):
+            self.assertEqual([guard.step() for _ in range(3)][-1], "restarted")
+            clock[0] += switchd.GUARD_COOLDOWN + 1
+        self.assertEqual([guard.step() for _ in range(4)], ["suspect", "suspect", "capped", "capped"])
+        self.assertEqual(len(docker.restarts), 3)
+        self.assertEqual([e["event"] for e in self.events].count("netguard-gave-up"), 1)
+        clock[0] += 3600
+        self.assertEqual(guard.step(), "restarted")
+
+
 if __name__ == "__main__":
     unittest.main()
