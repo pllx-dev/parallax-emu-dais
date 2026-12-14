@@ -360,6 +360,7 @@ _BOT_TABLES = ("bot_blocked_buffs", "bot_buffs", "bot_heal_rotation_members", "b
 # PARALLAX_BUILD (release tar sha256) of the ToB builds with the Mercs A engine (bots 9058/9059): a switch-on on any
 # other build refuses (Tessa's script would call an engine API that is not there), as guild bank's does
 MERCS_BUILDS = ("9886996ab1ec10b7fdb3f3edf50f40e6cfc5ec4792b3db411b872b8c171fb638",
+                "8efd016917ee25858f9936b50ae952f99aaf51e7871e456155bdd9f4ad370639",    # 971d4ca23 (public; empty client list replies [])
                 "62eb0a863b958b32da77551d9f15a7633c204f000c9f4f83302234d03416c9fb",  # Mercs build 3
                       "8cd30d69e4205e90ba976948649cb0c4075ec4a454a0a53a49ebcd6a9c2d9753",  # Free Grab charges
                 "96337de24b0e9242bb41ab749bb5b165cd42c63f23e3c570a83decf3710d796b",  # combined Mercs and Close Instance

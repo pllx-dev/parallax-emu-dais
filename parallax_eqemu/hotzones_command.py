@@ -124,7 +124,7 @@ def compose(config,config_path,systemd,action):
     else:
         listener = WorldListener(server,config['world_executable'],config['server_uid'],config['world_port'])
         panel = SystemdDaisListener(config['dais_unit'],config['dais_port'],config['dais_executable'],config['dais_uid'])
-    world=WorldAPI(config['world_port'], listener)
+    world=WorldAPI(config['world_port'], listener, server_dir=Path(config['server_dir']))
     def instance(number):
         rows=sql.execute("SELECT JSON_OBJECT('zone_id',zone,'version',version) FROM instance_list WHERE id=?",(number,))
         return rows[0] if len(rows)==1 else None

@@ -458,7 +458,10 @@ case "${MERCS_STEP:-}" in
     *) echo "MERCS_STEP must be on or off"; exit 2 ;;
 esac
 if [ "$mercs_a_off" = 0 ]; then
-    [ "$(cat "$SERVER_DIR/PARALLAX_BUILD")" = "9886996ab1ec10b7fdb3f3edf50f40e6cfc5ec4792b3db411b872b8c171fb638" ] || { echo "Mercs requires the matching public engine"; exit 2; }
+    case "$(cat "$SERVER_DIR/PARALLAX_BUILD")" in
+        9886996ab1ec10b7fdb3f3edf50f40e6cfc5ec4792b3db411b872b8c171fb638|8efd016917ee25858f9936b50ae952f99aaf51e7871e456155bdd9f4ad370639) ;;
+        *) false ;;
+    esac || { echo "Mercs requires the matching public engine"; exit 2; }
 elif [ -n "${MERCS_A:-}" ]; then
     echo "Enable the mercs_a step before setting its switches"; exit 2
 fi

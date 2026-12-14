@@ -99,7 +99,7 @@ def install_on_host(host, args, db_password, panel_password, *, where):
     if problems:
         raise ValueError("; ".join(problems))
     manifest = json.loads((source / template.MANIFEST).read_text())
-    if manifest["edition"] != args.edition or manifest["build"] != pins.TOB_SHA256:
+    if manifest["edition"] != args.edition or manifest["build"] not in (pins.TOB_SHA256, *pins.TEMPLATE_BUILDS):
         raise ValueError("the edition or engine differs from the staged template")
     packs = [name for name in manifest["files"] if PACK_NAME.fullmatch(name)]
     if len(packs) != 1:

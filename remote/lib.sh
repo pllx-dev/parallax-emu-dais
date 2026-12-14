@@ -231,8 +231,8 @@ players_online_now() {
     # players = entries with a character; entries without one are named on stderr
     local reply note
     reply="$( (sleep 1; printf 'api get_client_list\r\n'; sleep 2) | timeout 6 nc 127.0.0.1 9000 || true)"
-    count="$(printf '%s' "$reply" | PYTHONPATH="$pkg" python3 -c 'import sys; from parallax_emu.players import count_clients
-n = count_clients(sys.stdin.read()); print("unknown" if n is None else n)' 2>/dev/null || true)"
+    count="$(printf '%s' "$reply" | PYTHONPATH="$pkg" python3 -c 'import sys; from parallax_emu.players import count_clients, read_build
+n = count_clients(sys.stdin.read(), read_build(sys.argv[1])); print("unknown" if n is None else n)' "${SERVER_DIR:-}" 2>/dev/null || true)"
     note="$(printf '%s' "$reply" | PYTHONPATH="$pkg" python3 -c 'import sys; from parallax_emu.players import no_character_note
 print(no_character_note(sys.stdin.read()))' 2>/dev/null || true)"
     [ -z "$note" ] || echo "NOTE  $note (not counted as players; the run drops them)" >&2

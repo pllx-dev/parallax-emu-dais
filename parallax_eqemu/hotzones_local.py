@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import socket
 import stat
+from parallax_emu.players import client_entries, read_build
 from parallax_eqemu.hotzones_backend import Refused
 from parallax_eqemu.hotzones_world import ZoneListConsole,ZoneProcessIdentity
 
@@ -91,9 +92,10 @@ class WorldListener:
 class _Clients(ZoneListConsole):
     COMMAND=b'api get_client_list\r\n'
 
+    server_dir = None
+
     def _valid_reply(self,value):
-        return (isinstance(value,dict) and value.get('method')=='get_client_list' and not value.get('error')
-                and (value.get('data') is None or isinstance(value['data'],list)))
+        return client_entries(value, read_build(self.server_dir)) is not None
 
 
 class _Rules(ZoneListConsole):
@@ -105,17 +107,16 @@ class _Rules(ZoneListConsole):
 
 
 class WorldAPI:
-    def __init__(self,port,verify_listener,*,connect=socket.create_connection):
+    def __init__(self,port,verify_listener,*,server_dir=None,connect=socket.create_connection):
         self.zones=ZoneListConsole(port,verify_listener,connect=connect)
         self.clients=_Clients(port,verify_listener,connect=connect)
+        self.clients.server_dir=server_dir
         self.rules=_Rules(port,verify_listener,connect=connect)
 
     def players(self):
         response=self.clients()
         if response is None:return None
-        rows=response['data'] or []
-        if any(not isinstance(row,dict) or (row.get('name') is not None and not isinstance(row['name'],str)) for row in rows):return None
-        return sum(bool(row.get('name')) for row in rows)
+        return sum(bool(row['name']) for row in response['data'] or [])
 
     def reload_rules(self):
         return self.rules() is not None # Queue ACK only; actual memory must still be observed.
