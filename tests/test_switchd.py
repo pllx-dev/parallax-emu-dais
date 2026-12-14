@@ -114,6 +114,18 @@ def request(argv, stdin=None):
 
 
 class Handling(unittest.TestCase):
+    def test_numeric_actor_requires_supervised_dais(self):
+        from unittest.mock import patch
+        fake = Fake()
+        raw = request(["--setting", "mercs_a.melee_wait", "--value", "0", "--dry-run",
+                       "--json", "--who", "dais-user-3"])
+        with patch.object(switchd, "dais_peer", return_value=False):
+            self.assertEqual(self.broker(fake).handle(raw, 1000, 7, CG)["exit"], 126)
+            self.assertFalse(fake.calls)
+        with patch.object(switchd, "dais_peer", return_value=True):
+            self.assertEqual(self.broker(fake).handle(raw, 1000, 7, CG)["exit"], 0)
+            self.assertIn("PARALLAX_DAIS_PEER=verified", fake.calls[0][0])
+
     def broker(self, fake):
         self.audit = []
         broker = switchd.Broker(run=fake, container=lambda: CID, audit="")

@@ -233,6 +233,22 @@ def peer_ok(uid: int, pid: int, container_id: str | None, cgroup_text: str | Non
     return container_id in cgroup_text
 
 
+def dais_peer(pid, cid):
+    # SO_PEERCRED gives the host pid. Compare its container pid with the
+    # supervisor's live service leader, never a name supplied by the process.
+    try:
+        status = Path(f"/proc/{pid}/status")
+        before = status.read_text().split("NSpid:", 1)[1].splitlines()[0].split()
+        if len(before) != 2 or before[0] != str(pid) or int(before[1]) <= 1:
+            return False
+        leader = subprocess.check_output([DOCKER, "exec", cid, "systemctl", "show",
+                                          "--property=MainPID", "--value", "dais.service"],
+                                         text=True, timeout=5)
+        return leader.strip() == before[1] and peer_ok(EQEMU_UID, pid, cid)
+    except (OSError, IndexError, ValueError, subprocess.SubprocessError):
+        return False
+
+
 class Broker:
     def __init__(self, run=subprocess.run, container=_container_id, audit=None, clock=time.monotonic):
         self.run, self.container, self.clock = run, container, clock
@@ -265,6 +281,8 @@ class Broker:
             if not isinstance(request, dict) or set(request) - {"argv", "stdin"}:
                 raise Refused("bad request")
             args, change, stdin = validate(request.get("argv"), request.get("stdin", ""))
+            if args[0] == "--setting" and args[1] != "login.shared" and "--who" in args and not dais_peer(pid, cid):
+                raise Refused("Authenticated Dais service required")
         except (ValueError, UnicodeDecodeError) as error:
             self.log(event="refused", reason=str(error) if isinstance(error, Refused) else "unreadable", uid=uid)
             return {"exit": 126, "error": str(error) if isinstance(error, Refused) else "bad request"}
@@ -341,6 +359,9 @@ class Broker:
     def _exec(self, args, stdin, timeout, snapshot=None) -> dict:
         try:
             command = docker_argv(args, bool(stdin))
+            if args[0] == "--setting" and args[1] != "login.shared" and "--who" in args:
+                index = command.index(CONTAINER)
+                command[index:index] = ["-e", "PARALLAX_DAIS_PEER=verified"]
             if snapshot:
                 index = command.index(CONTAINER)
                 command[index:index] = ["-e", "PARALLAX_LOGIN_SNAPSHOT=" + snapshot]

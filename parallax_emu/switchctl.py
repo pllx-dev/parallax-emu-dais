@@ -236,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="parallax-switch", description="toggle one registry switch on this host")
     what = parser.add_mutually_exclusive_group(required=True)
     what.add_argument("--id")
-    what.add_argument("--setting", help="login.shared (with --value off:no or <private IPv4>:yes)")
+    what.add_argument("--setting", help="numeric rule or login.shared")
     what.add_argument("--policy", action="store_true")
     parser.add_argument("--state")
     parser.add_argument("--value")
@@ -265,6 +265,10 @@ def main(argv: list[str] | None = None) -> int:
             policy["shared_login"] = login
         from parallax_eqemu.hotzones_command import capability_status
         policy["capabilities"] = {"hotzones_manual": capability_status(), "events_calendar": True}
+        from parallax_eqemu import rule_settings
+        numbers = rule_settings.policy()
+        if numbers:
+            policy["numbers"] = numbers
         print(json.dumps(policy) if args.json else
               f"content buttons {'on' if policy['buttons'] else 'UNREADABLE' if unreadable else 'off'}; kinds "
               f"{', '.join(policy['kinds'])}; players online {policy['players_online']}")
@@ -290,6 +294,9 @@ def main(argv: list[str] | None = None) -> int:
         return refused_for(args.id, args.state, message)
 
     if args.setting is not None:
+        from parallax_eqemu import rule_settings
+        if args.setting in rule_settings.registry():
+            return rule_settings.change(args, finish, refused_for, _players, _buttons_on, confirm_token)
         if args.setting != "login.shared":
             return refused_for(f"setting:{args.setting}", args.value, "refusing: no such setting here; nothing changed")
         from parallax_eqemu import shared_login
