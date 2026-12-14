@@ -31,6 +31,7 @@ class Calendar(unittest.TestCase):
         self.host.players.return_value = 0
         self.host.admin.return_value = True
         self.host.changes.return_value = ["frostfell"]
+        self.host.reload_zones.return_value = ["halas"]
         self.now = datetime(2026, 12, 1, 8, tzinfo=timezone.utc)
         self.job = cal.Calendar(self.store, self.host, lambda: self.now)
         self.body = dict(values=self.draft, revision="a" * 64)
@@ -90,10 +91,35 @@ class Calendar(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.job.tick()
         self.host.changes.return_value = []
+        self.host.reload_zones.return_value = []
         self.job.tick()
         self.assertEqual(self.host.reload.call_count, 2)
         self.assertEqual(self.job.tick()["result"], "idle")
         self.assertEqual(self.host.reload.call_count, 2)
+
+    def test_retry_keeps_original_zones_after_spawn_change(self):
+        def fail_after_write(*args):
+            self.assertEqual(self.store.load("a").get("pending_zones"), ["halas"])
+            raise RuntimeError("lost acknowledgement")
+
+        def apply(snap):
+            saved = self.store.load("a")
+            self.assertEqual(saved["pending"], ["frostfell"])
+            self.assertEqual(saved["pending_zones"], ["halas"])
+
+        self.host.apply.side_effect = apply
+        self.host.reload.side_effect = fail_after_write
+        with self.assertRaisesRegex(RuntimeError, "lost acknowledgement"):
+            self.job.tick()
+        self.host.reload.side_effect = None
+        self.host.changes.return_value = []
+        self.host.reload_zones.return_value = ["qeynos"]
+        reopened = cal.Store(Path(self.root.name))
+        self.addCleanup(reopened.db.close)
+        cal.Calendar(reopened, self.host, lambda: self.now).tick()
+        self.host.reload.assert_called_with(["halas", "qeynos"])
+        self.assertEqual(reopened.load("a")["pending_zones"], [])
+        self.assertEqual(reopened.load("a")["pending"], [])
 
     def test_clock_and_catchup(self):
         self.now = self.now.replace(hour=7, minute=59)
@@ -146,23 +172,43 @@ class HostTests(unittest.TestCase):
 
         host = Host.__new__(Host)
         host.db = Mock()
-        host.db.execute.return_value = [["poknowledge", 202], ["qeynos", 1]]
+        host.db.execute.return_value = [["poknowledge"], ["qeynos"]]
         host.console = Mock(
             side_effect=[
-                "Reloading [ContentFlags] globally",
-                '{"data":[{"zone_id":202}]}',
+                '{"method":"reload","data":{"message":"Reloading [Content Flags] globally"}}',
+                '{"method":"get_zone_list","data":[{"zone_name":"poknowledge"}]}',
                 "Reloading Zone [poknowledge]...",
             ]
         )
-        host.reload(["halloween"])
+        host.reload(host.reload_zones(["halloween"]))
         self.assertEqual(
             [c.args[0] for c in host.console.call_args_list],
             ["api reload 6", "api get_zone_list", "reloadzonequests poknowledge"],
         )
         host.console.return_value = ""
         host.console.side_effect = None
-        with self.assertRaises(RuntimeError):
-            host.reload(["halloween"])
+        with self.assertRaises(ValueError):
+            host.reload(host.reload_zones(["halloween"]))
+
+
+    def test_ack_must_match_the_command_and_zone(self):
+        from parallax_emu.calendar_host import Host
+
+        host = Host.__new__(Host)
+        ok = '{"method":"reload","data":{"message":"Reloading [Content Flags] globally"}}'
+        running = '{"method":"get_zone_list","data":[{"zone_name":"halas"}]}'
+        for replies in (
+            [ok.replace("Content Flags", "Rules")],
+            [ok, running.replace("get_zone_list", "get_client_list")],
+            [ok, '{"method":"get_zone_list","data":null}'],
+            [ok, running, "Reloading Zone [qeynos]..."],
+        ):
+            host.console = Mock(side_effect=replies)
+            with self.assertRaises((ValueError, RuntimeError)):
+                host.reload(["halas"])
+        host.console = Mock(side_effect=[ok])
+        host.reload([])
+        host.console.assert_called_once_with("api reload 6")
 
 
 class Parent(unittest.TestCase):
@@ -250,6 +296,7 @@ class Entry(unittest.TestCase):
         self.host.admin.return_value = True
         self.host.players.return_value = 0
         self.host.changes.return_value = []
+        self.host.reload_zones.return_value = []
         for item in (
             patch.object(calendar_host, "os", **{"geteuid.return_value": 0}),
             patch.object(calendar_host, "ROOT", Path(self.root.name)),

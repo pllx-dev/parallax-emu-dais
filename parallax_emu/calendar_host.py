@@ -180,30 +180,39 @@ class Host:
             timeout=10,
         ).stdout
 
-    def reload(self, changes):
+    def reload_zones(self, changes):
         zones = set()
         for name in changes:
             event = next(e for e in events.DEFAULT_CALENDAR if e.name == name)
-            zones.update(
-                tuple(pair)
-                for pair in self.db.execute(
-                    """SELECT DISTINCT JSON_ARRAY(s.zone,z.zoneidnumber)
-                FROM spawn2 s JOIN zone z ON z.short_name=s.zone AND z.version=0
-                WHERE FIND_IN_SET(?,s.content_flags)""",
-                    (event.flag,),
-                )
-            )
-        if "Reloading" not in self.console("api reload 6"):
-            raise RuntimeError("Flag reload not acknowledged")
-        response = self.console("api get_zone_list")
-        payload, _ = json.JSONDecoder().raw_decode(response[response.index("{") :])
-        running = {row["zone_id"] for row in payload["data"]}
-        for name, number in sorted(zones):
-            if number in running:
-                if not re.fullmatch("[a-zA-Z0-9_]{1,32}", name):
-                    raise RuntimeError("Invalid zone")
-                if f"Reloading Zone [{name}]" not in self.console("reloadzonequests " + name):
-                    raise RuntimeError("Zone reload not acknowledged")
+            for (zone,) in self.db.execute(
+                "SELECT DISTINCT JSON_ARRAY(zone) FROM spawn2 WHERE FIND_IN_SET(?,content_flags)",
+                (event.flag,),
+            ):
+                cal.require(re.fullmatch(r"[a-zA-Z0-9_]{1,32}", zone), "Invalid event zone.")
+                zones.add(zone)
+        return sorted(zones)
+
+    def api(self, method, command):
+        response = self.console(command)
+        payload, _ = json.JSONDecoder().raw_decode(response[response.index("{"):])
+        cal.require(isinstance(payload, dict) and payload.get("method") == method and "error" not in payload,
+                    "Invalid console acknowledgement.")
+        return payload.get("data")
+
+    def reload(self, zones):
+        data = self.api("reload", "api reload 6")
+        cal.require(isinstance(data, dict) and data.get("message") == "Reloading [Content Flags] globally",
+                    "Flag reload not acknowledged.")
+        if not zones:
+            return
+        rows = self.api("get_zone_list", "api get_zone_list")
+        cal.require(isinstance(rows, list) and all(isinstance(row, dict) and
+                    isinstance(row.get("zone_name"), str) for row in rows), "Invalid running zone list.")
+        running = {row["zone_name"] for row in rows}
+        for name in zones:
+            cal.require(re.fullmatch(r"[a-zA-Z0-9_]{1,32}", name), "Invalid event zone.")
+            if name in running and f"Reloading Zone [{name}]" not in self.console("reloadzonequests " + name):
+                raise RuntimeError("Zone reload not acknowledged")
 
     def script(self, name, **env):
         fd = self.power.fd

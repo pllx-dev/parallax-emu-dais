@@ -239,7 +239,7 @@ class Calendar:
         state.update(phase="queued", due=None)
         self.store.record(world, actor, "queued", state)
         if not values["events"]:
-            state.update(phase="disabled", pending=[])
+            state.update(phase="disabled")
             self.store.record(world, actor, "disabled", state)
             return dict(result="ok", message="Calendar saved. Events are off.")
         return self.tick(actor)
@@ -264,7 +264,9 @@ class Calendar:
         self.host.check_install(snap)
         changes = self.host.changes(snap)
         pending = sorted(set(state.get("pending", [])) | set(changes))
-        state.update(phase="reload", pending=pending)
+        # Keep the pre-write zone set even if spawns move before a retry.
+        zones = sorted(set(state.get("pending_zones", [])) | set(self.host.reload_zones(pending)))
+        state.update(phase="reload", pending=pending, pending_zones=zones)
         self.store.record(world, actor, "reload", state)
         if changes:
             self.host.apply(snap)
@@ -272,7 +274,7 @@ class Calendar:
         if pending:
             if self.host.players() != 0:
                 return dict(result="pending", message="Flags saved. Reload waits for known zero players.")
-            self.host.reload(pending)
-        state.update(phase="ok", pending=[], last=self.clock().isoformat(), due=due)
+            self.host.reload(zones)
+        state.update(phase="ok", pending=[], pending_zones=[], last=self.clock().isoformat(), due=due)
         self.store.record(world, actor, "ok", state)
         return dict(result="ok", message="Calendar reconciled.")
